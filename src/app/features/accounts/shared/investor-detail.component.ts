@@ -174,17 +174,6 @@ const FULL: DetailGroup[] = [
     ],
   },
   {
-    title: 'Beneficiary / Next of Kin',
-    fields: [
-      { label: 'Name', key: 'beneficiaryName' },
-      { label: 'Relationship', key: 'beneficiaryRelationshipName' },
-      { label: 'Mobile', key: 'beneficiaryMobileNo' },
-      { label: 'Email', key: 'beneficiaryEmail' },
-      { label: 'ID Number', key: 'beneficiaryIdNumber' },
-      { label: 'Birth Date', key: 'beneficiaryBirthDate', type: 'date' },
-    ],
-  },
-  {
     title: 'PEP Assessment',
     fields: [
       { label: 'PEP in Ghana', key: 'pepInGhana', type: 'bool' },
@@ -211,7 +200,7 @@ const FULL: DetailGroup[] = [
   { title: 'Others', fields: [{ label: 'Investor Name', key: 'investorName' }, ...VERIFICATION.fields, ...ALERTS.fields] },
 ];
 
-/** The 15-field summary the beneficiary and risk-assessment pages showed. */
+/** The 15-field summary the risk-assessment page shows. */
 const SUMMARY: DetailGroup[] = [
   {
     title: '',
@@ -239,7 +228,7 @@ const SUMMARY: DetailGroup[] = [
  * Read-only investor detail, replacing <brokerage:investor>.
  *  mode="card"    six groups (row expansion, upload preview)
  *  mode="full"    every KYC panel (verification page)
- *  mode="summary" the short summary on beneficiary / risk pages
+ *  mode="summary" the short summary on the risk-assessment page
  */
 @Component({
   selector: 'app-investor-detail',

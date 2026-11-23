@@ -238,42 +238,6 @@
         </div>
       </section>
 
-      <!-- BENEFICIARIES -->
-      <section class="panel" id="sec-beneficiaries">
-        <div class="panel-head">
-          <h2>Beneficiaries</h2>
-          @if (beneficiaries.length) {
-            <span class="alloc" [class.warn]="allocated !== 100" [class.bad]="allocated > 100">{{ allocated }}% of 100% allocated</span>
-          }
-        </div>
-        @if (beneficiaries.length) {
-          <div class="table-scroll">
-            <table class="plain ben">
-              <thead><tr>
-                <th>Name <span class="req">*</span></th><th>Relationship</th><th>Phone <span class="req">*</span></th><th>Email</th>
-                <th class="num share">Share % <span class="req">*</span></th><th><span class="visually-hidden">Remove</span></th>
-              </tr></thead>
-              <tbody>
-                @for (b of beneficiaries; track $index; let i = $index) {
-                  <tr>
-                    <td><input pInputText [(ngModel)]="b.beneficiaryName" class="w-full" [attr.aria-label]="'Beneficiary ' + (i + 1) + ' name'" /></td>
-                    <td><p-select [(ngModel)]="b.relationship" [options]="opt['Relationship'] || []" optionLabel="itemName" optionValue="id" [showClear]="true" placeholder="Select" class="w-full" appendTo="body" [ariaLabel]="'Beneficiary ' + (i + 1) + ' relationship'" /></td>
-                    <td><input pInputText [(ngModel)]="b.beneficiaryPhone" class="w-full" [attr.aria-label]="'Beneficiary ' + (i + 1) + ' phone'" /></td>
-                    <td><input pInputText type="email" [(ngModel)]="b.beneficiaryEmail" class="w-full" [attr.aria-label]="'Beneficiary ' + (i + 1) + ' email'" /></td>
-                    <td><p-inputnumber [(ngModel)]="b.percentageAllocation" [min]="0" [max]="100" [maxFractionDigits]="2" class="w-full" inputStyleClass="w-full text-right" [ariaLabel]="'Beneficiary ' + (i + 1) + ' share'" /></td>
-                    <td class="num"><p-button icon="pi pi-times" [text]="true" [rounded]="true" severity="danger" (onClick)="removeBeneficiary(i)" [ariaLabel]="'Remove beneficiary ' + (i + 1)" /></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <p class="muted">No beneficiaries added.</p>
-        }
-        <p-button label="Add beneficiary" icon="pi pi-plus" severity="secondary" [outlined]="true" size="small" (onClick)="addBeneficiary()" />
-        <p class="muted hint">ID, date of birth and next-of-kin details per beneficiary are on the Beneficiaries page.</p>
-      </section>
-
       <!-- COMPLIANCE -->
       <section class="panel" id="sec-pep">
         <h2>Compliance</h2>

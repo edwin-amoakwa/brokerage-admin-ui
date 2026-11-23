@@ -13,12 +13,12 @@ import { FLAG_LABELS, STAGE_LABELS, SectionStatus, kycStatuses, stageOf } from '
 import { InvestorKycComponent } from '../shared/investor-kyc.component';
 import { ImageViewerComponent } from '../shared/image-viewer.component';
 
-type Tab = 'overview' | 'kyc' | 'accounts' | 'beneficiaries' | 'bank' | 'activity';
+type Tab = 'overview' | 'kyc' | 'accounts' | 'bank' | 'activity';
 
 /**
  * Investor profile (/accounts/investors/:id): header with status, onboarding
  * progress and actions, then tabs. Overview shows accounts, contact, ID,
- * beneficiaries, KYC completeness, compliance, portal/alerts and recent
+ * KYC completeness, compliance, portal/alerts and recent
  * activity; KYC details uses the shared KYC view. Editing opens the one-page
  * investor form at the chosen section.
  */
@@ -57,7 +57,6 @@ export class InvestorProfileComponent implements OnInit {
     { key: 'overview', label: 'Overview' },
     { key: 'kyc', label: 'KYC details' },
     { key: 'accounts', label: 'Accounts' },
-    { key: 'beneficiaries', label: 'Beneficiaries' },
     { key: 'bank', label: 'Bank and wallets' },
     { key: 'activity', label: 'Activity' },
   ];
@@ -97,13 +96,8 @@ export class InvestorProfileComponent implements OnInit {
     return this.kyc.filter((k) => k.state === 'ok').length;
   }
 
-  get allocated(): number {
-    return (this.data?.beneficiaries || []).reduce((t: number, b: any) => t + (b.percentageAllocation || 0), 0);
-  }
-
   count(tab: Tab): number | null {
     if (tab === 'accounts') return this.data?.accounts?.length ?? null;
-    if (tab === 'beneficiaries') return this.data?.beneficiaries?.length ?? null;
     return null;
   }
 

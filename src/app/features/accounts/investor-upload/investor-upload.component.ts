@@ -8,7 +8,7 @@ import { PageHeaderComponent } from '../../../shared/page-header/page-header.com
 import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-tiles.component';
 
 /**
- * Bulk import of investors, beneficiaries and principal accounts from the
+ * Bulk import of investors and principal accounts from the
  * legacy Excel export (JSF accounts/investor-upload.xhtml), opened from the
  * "Upload Investors" button on the Investors page. Preview first,
  * then import. Existing investors are updated (matched on the investor id in
@@ -66,7 +66,6 @@ export class InvestorUploadComponent {
         { label: 'New investors', value: p.inserts, format: 'number', tone: 'ok' },
         { label: 'Updates', value: p.updates, format: 'number' },
         { label: 'Skipped (problems)', value: p.skipped, format: 'number', tone: p.skipped ? 'bad' : '' },
-        { label: 'Beneficiaries', value: p.beneficiaries, format: 'number' },
       ];
     }
   }
@@ -89,8 +88,6 @@ export class InvestorUploadComponent {
         { label: 'Investors added', value: r.inserted, format: 'number', tone: 'ok' },
         { label: 'Investors updated', value: r.updated, format: 'number' },
         { label: 'Accounts opened', value: r.accountsOpened, format: 'number' },
-        { label: 'Beneficiaries added', value: r.beneficiariesAdded, format: 'number' },
-        { label: 'Beneficiaries updated', value: r.beneficiariesUpdated, format: 'number' },
         { label: 'Rows skipped', value: r.skipped?.length || 0, format: 'number', tone: r.skipped?.length ? 'bad' : '' },
       ];
       this.preview = null;

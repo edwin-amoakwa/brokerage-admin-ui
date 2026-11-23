@@ -38,7 +38,7 @@ interface IndexRow {
  * section's state, the fields still needed before verification, a duplicate
  * check, and registration settings. "Save as incomplete" always saves; "Save
  * and send for verification" is checked on the server against the KYC
- * wizard's submit rules. Beneficiaries are saved after the investor.
+ * wizard's submit rules.
  */
 @Component({
   selector: 'app-investor-form',
@@ -70,8 +70,6 @@ export class InvestorFormComponent implements OnInit {
   newImage: string | null = null;
   newSignature: string | null = null;
 
-  beneficiaries: any[] = [];
-  private originalBeneficiaries: any[] = [];
   duplicates: any[] = [];
 
   opt: Record<string, any[]> = {};
@@ -104,17 +102,12 @@ export class InvestorFormComponent implements OnInit {
     this.banks = banks;
 
     if (this.id) {
-      const [investor, bens] = await Promise.all([
-        this.api.get(`investors/${this.id}`),
-        this.api.get('beneficiaries', { investorId: this.id, paginated: false }),
-      ]);
+      const investor = await this.api.get(`investors/${this.id}`);
       if (!investor.success) {
         this.loading = false;
         return;
       }
       this.record = { ...investor.data };
-      this.beneficiaries = (bens.success ? bens.data || [] : []).map((b: any) => ({ ...b }));
-      this.originalBeneficiaries = this.beneficiaries.map((b) => ({ ...b }));
       if (this.record.bankId) {
         this.branches = await this.lookups.list('bank-branches', this.record.bankId);
       }
@@ -169,10 +162,6 @@ export class InvestorFormComponent implements OnInit {
     return this.record ? kycStatuses(this.displayView) : [];
   }
 
-  get allocated(): number {
-    return this.beneficiaries.reduce((t, b) => t + (Number(b.percentageAllocation) || 0), 0);
-  }
-
   get index(): IndexRow[] {
     const rows: IndexRow[] = [{ id: 'type', label: 'Investor type', state: this.record?.investorType ? 'ok' : 'required', note: '' }];
     for (const s of this.statuses) {
@@ -183,14 +172,6 @@ export class InvestorFormComponent implements OnInit {
         state: s.state,
         note: s.requiredMissing.length ? `${s.requiredMissing.length} required` : s.missing ? `${s.missing} empty` : '',
       });
-      if (s.id === 'investment') {
-        const a = this.allocated;
-        rows.push({
-          id: 'beneficiaries', label: 'Beneficiaries',
-          state: !this.beneficiaries.length ? 'todo' : a === 100 ? 'ok' : 'gap',
-          note: !this.beneficiaries.length ? 'None' : a === 100 ? '' : `${a}%`,
-        });
-      }
     }
     const photo = this.statuses.find((s) => s.id === 'photo');
     rows.push({ id: 'photo', label: 'Photo and signature', state: photo?.missing ? 'todo' : 'ok', note: photo?.missing ? `${photo.missing} not added` : '' });
@@ -246,31 +227,11 @@ export class InvestorFormComponent implements OnInit {
     this.duplicates = response.success ? response.data || [] : [];
   }
 
-  addBeneficiary() {
-    const remaining = Math.max(0, 100 - this.allocated);
-    this.beneficiaries.push({ beneficiaryName: '', relationship: null, beneficiaryPhone: '', beneficiaryEmail: '', percentageAllocation: remaining });
-  }
-
-  removeBeneficiary(index: number) {
-    this.beneficiaries.splice(index, 1);
-  }
-
   async save(submit: boolean) {
     const r = this.record;
     if (this.isCorporate ? !r.corporateName?.trim() : !r.firstName?.trim() || !r.surname?.trim()) {
       this.notify.warn(this.isCorporate ? 'Enter the company name' : 'Enter the first name and surname');
       this.jump('personal');
-      return;
-    }
-    const bad = this.beneficiaries.find((b) => !b.beneficiaryName?.trim() || !b.beneficiaryPhone?.trim());
-    if (bad) {
-      this.notify.warn('Each beneficiary needs a name and phone number');
-      this.jump('beneficiaries');
-      return;
-    }
-    if (this.allocated > 100) {
-      this.notify.warn('Beneficiary shares add up to more than 100%');
-      this.jump('beneficiaries');
       return;
     }
     if (submit && this.requiredMissing.length) {
@@ -286,46 +247,9 @@ export class InvestorFormComponent implements OnInit {
       signatureImage: this.newSignature,
       submitForVerification: submit,
     });
-    if (!response.success) {
-      this.saving = false;
-      return;
-    }
-    const investorId = response.data.id;
-    const ok = await this.saveBeneficiaries(investorId);
     this.saving = false;
-    if (ok) {
-      this.router.navigate(['/accounts/investors', investorId]);
-    } else {
-      // The investor is saved; stay on the form (now in edit mode) so the beneficiaries can be corrected.
-      this.router.navigate(['/accounts/investors', investorId, 'edit'], { replaceUrl: true, fragment: 'beneficiaries' });
+    if (response.success) {
+      this.router.navigate(['/accounts/investors', response.data.id]);
     }
-  }
-
-  /**
-   * Removed rows are deleted first, then shrinking shares, then growing ones,
-   * then new rows, so the server's "total at most 100%" check holds at every step.
-   */
-  private async saveBeneficiaries(investorId: string): Promise<boolean> {
-    const keptIds = new Set(this.beneficiaries.filter((b) => b.id).map((b) => b.id));
-    for (const old of this.originalBeneficiaries) {
-      if (!keptIds.has(old.id)) {
-        const res = await this.api.deleteSilent(`beneficiaries/${old.id}`);
-        if (!res.success) return false;
-      }
-    }
-    const before = new Map(this.originalBeneficiaries.map((b) => [b.id, b]));
-    const changed = this.beneficiaries
-      .filter((b) => b.id)
-      .filter((b) => {
-        const o: any = before.get(b.id) || {};
-        return ['beneficiaryName', 'relationship', 'beneficiaryPhone', 'beneficiaryEmail', 'percentageAllocation'].some((k) => (o[k] ?? '') !== (b[k] ?? ''));
-      })
-      .sort((a, b) => (Number(a.percentageAllocation) - Number((before.get(a.id) as any)?.percentageAllocation || 0))
-        - (Number(b.percentageAllocation) - Number((before.get(b.id) as any)?.percentageAllocation || 0)));
-    for (const b of [...changed, ...this.beneficiaries.filter((x) => !x.id)]) {
-      const res = await this.api.saveSilent('beneficiaries', { ...b, investorId, percentageAllocation: Number(b.percentageAllocation) || 0 });
-      if (!res.success) return false;
-    }
-    return true;
   }
 }

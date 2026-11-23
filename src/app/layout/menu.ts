@@ -78,12 +78,6 @@ export const MENU: MenuGroup[] = [
         "permission": "accounts.portfolio"
       },
       {
-        "label": "Beneficiaries",
-        "route": "/accounts/beneficiaries",
-        "icon": "pi pi-heart",
-        "permission": "accounts.beneficiaries"
-      },
-      {
         "label": "Investor Risk Assessment",
         "route": "/accounts/risk-assessments",
         "icon": "pi pi-gauge",
@@ -184,6 +178,12 @@ export const MENU: MenuGroup[] = [
         "route": "/trading/live-quotes",
         "icon": "pi pi-bolt",
         "permission": "trading.live-quotes"
+      },
+      {
+        "label": "Exchange News",
+        "route": "/trading/exchange-news",
+        "icon": "pi pi-megaphone",
+        "permission": "trading.exchange-news"
       }
     ]
   },

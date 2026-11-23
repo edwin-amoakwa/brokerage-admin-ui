@@ -1,0 +1,120 @@
+<app-page-header title="Exchange News" subtitle="Index values, announcements and bulletins published by the exchange">
+  <p-button icon="pi pi-chevron-left" severity="secondary" [text]="true" (onClick)="shift(-1)" ariaLabel="Previous day" />
+  <input type="date" pInputText [(ngModel)]="date" (change)="load()" aria-label="Trading day" class="day" />
+  <p-button icon="pi pi-chevron-right" severity="secondary" [text]="true" (onClick)="shift(1)" [disabled]="atToday" ariaLabel="Next day" />
+  @if (!isToday) {
+    <p-button label="Today" severity="secondary" [outlined]="true" (onClick)="today()" />
+  }
+  <p-button label="Refresh" icon="pi pi-refresh" severity="secondary" [outlined]="true" [loading]="loading" (onClick)="load()" />
+</app-page-header>
+
+@if (failed && !loaded) {
+  <div class="card empty">
+    <i class="pi pi-exclamation-circle"></i>
+    <div class="empty-title">Exchange news could not be loaded</div>
+    <p-button label="Try again" size="small" (onClick)="load()" />
+  </div>
+} @else {
+  @if (tiles.length) {
+    <app-stat-tiles [tiles]="tiles" />
+  }
+
+  <div class="card">
+    <div class="card-title">
+      <h3>Indices</h3>
+      <span class="muted">
+        {{ indices.length }} index(es)
+        @if (updatedAt && isToday) { · updated {{ updatedAt | date: 'HH:mm:ss' }} }
+      </span>
+    </div>
+    @if (loaded && !indices.length) {
+      <div class="empty small-empty">
+        <i class="pi pi-chart-line"></i>
+        <div class="muted">No index values for this day. They arrive from the exchange feed while the market is open.</div>
+      </div>
+    } @else {
+      <p-table [value]="indices" dataKey="code" size="small" [scrollable]="true" [loading]="loading && !loaded">
+        <ng-template #header>
+          <tr>
+            <th>Index</th>
+            <th class="text-right">Value</th>
+            <th class="text-right">Change</th>
+            <th class="text-right">Previous</th>
+            <th class="text-right">High</th>
+            <th class="text-right">Low</th>
+            <th class="text-right">Volume</th>
+            <th class="text-right">Value traded</th>
+            <th class="text-right">Trades</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-i>
+          <tr>
+            <td class="sym">{{ i.code }}</td>
+            <td class="text-right num strong">{{ i.value == null ? '-' : (i.value | number: '1.2-2') }}</td>
+            <td class="text-right num" [class.up]="i.change > 0" [class.down]="i.change < 0">
+              @if (i.change == null) { - } @else {
+                <span class="chg">
+                  <i class="pi" [class.pi-arrow-up]="i.change > 0" [class.pi-arrow-down]="i.change < 0"></i>
+                  {{ i.change | number: '1.2-2' }}
+                  @if (i.changePercent != null) { ({{ i.changePercent | number: '1.2-2' }}%) }
+                </span>
+              }
+            </td>
+            <td class="text-right num">{{ i.previous == null ? '-' : (i.previous | number: '1.2-2') }}</td>
+            <td class="text-right num">{{ i.high == null ? '-' : (i.high | number: '1.2-2') }}</td>
+            <td class="text-right num">{{ i.low == null ? '-' : (i.low | number: '1.2-2') }}</td>
+            <td class="text-right num">{{ i.volume ? (i.volume | number) : '-' }}</td>
+            <td class="text-right num">{{ i.tradedValue ? (i.tradedValue | number: '1.2-2') : '-' }}</td>
+            <td class="text-right num">{{ i.trades ? (i.trades | number) : '-' }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    }
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <h3>Announcements and bulletins</h3>
+      <span class="muted">{{ announcements.length }} announcement(s) · {{ bulletins.length }} bulletin(s)</span>
+      <span class="grow"></span>
+      <span class="search">
+        <i class="pi pi-search"></i>
+        <input pInputText type="search" [(ngModel)]="search" placeholder="Search company or text" aria-label="Search company or text" />
+      </span>
+    </div>
+
+    <div class="columns">
+      <section>
+        <h4>Corporate announcements</h4>
+        @if (loaded && !shownAnnouncements.length) {
+          <div class="muted none">{{ search ? 'No announcement matches the search.' : 'No announcements on this day.' }}</div>
+        }
+        @for (a of shownAnnouncements; track a.id) {
+          <article class="item">
+            <div class="item-head">
+              <span class="company">{{ a.company || 'Exchange' }}</span>
+              <span class="muted small nowrap">{{ a.receivedAt | date: 'HH:mm' }}</span>
+            </div>
+            <p class="text">{{ a.text }}</p>
+          </article>
+        }
+      </section>
+
+      <section>
+        <h4>Bulletins</h4>
+        @if (loaded && !shownBulletins.length) {
+          <div class="muted none">{{ search ? 'No bulletin matches the search.' : 'No bulletins on this day.' }}</div>
+        }
+        @for (b of shownBulletins; track b.id) {
+          <article class="item">
+            <div class="item-head">
+              <p-tag [value]="b.type" [severity]="bulletinSeverity(b.type)" />
+              <span class="muted small nowrap">{{ b.receivedAt | date: 'HH:mm' }}</span>
+            </div>
+            <p class="text">{{ b.text }}</p>
+          </article>
+        }
+      </section>
+    </div>
+  </div>
+}

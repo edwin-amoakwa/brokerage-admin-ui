@@ -133,32 +133,6 @@
           </section>
         </div>
 
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Beneficiaries</h2>
-            <span class="alloc" [class.warn]="allocated < 100">{{ allocated | number: '1.0-2' }}% allocated</span>
-          </div>
-          @if (data.beneficiaries?.length) {
-            <div class="alloc-bar" aria-hidden="true">
-              @for (b of data.beneficiaries; track b.id; let i = $index) {
-                <span [style.width.%]="b.percentageAllocation" [class.alt]="i % 2 === 1"></span>
-              }
-            </div>
-            <div class="table-scroll">
-              <table class="plain">
-                <thead><tr><th>Name</th><th>Relationship</th><th>Phone</th><th class="num">Share</th></tr></thead>
-                <tbody>
-                  @for (b of data.beneficiaries; track b.id) {
-                    <tr><td>{{ b.beneficiaryName }}</td><td>{{ b.relationshipName || '-' }}</td><td>{{ b.beneficiaryPhone || '-' }}</td><td class="num"><b>{{ b.percentageAllocation | number: '1.0-2' }}%</b></td></tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            @if (allocated < 100) { <p class="warn-note">{{ 100 - allocated | number: '1.0-2' }}% not yet allocated to anyone.</p> }
-          } @else {
-            <p class="muted">No beneficiaries recorded. <button type="button" class="link" (click)="edit('beneficiaries')">Add beneficiaries</button></p>
-          }
-        </section>
       </div>
 
       <aside class="side">
@@ -237,30 +211,6 @@
                 </td>
               </tr>
             } @empty { <tr><td colspan="9" class="muted">No trading account yet.</td></tr> }
-          </tbody>
-        </table>
-      </div>
-    </section>
-  }
-
-  <!-- BENEFICIARIES -->
-  @if (tab === 'beneficiaries') {
-    <section class="panel">
-      <div class="panel-head">
-        <span class="alloc" [class.warn]="allocated < 100">{{ allocated | number: '1.0-2' }}% of 100% allocated</span>
-        <p-button label="Edit beneficiaries" icon="pi pi-pencil" severity="secondary" [outlined]="true" (onClick)="edit('beneficiaries')" />
-      </div>
-      <div class="table-scroll">
-        <table class="plain wide">
-          <thead><tr><th>Name</th><th>Relationship</th><th>Phone</th><th>Email</th><th>Next of kin</th><th class="num">Share</th></tr></thead>
-          <tbody>
-            @for (b of data.beneficiaries; track b.id) {
-              <tr>
-                <td>{{ b.beneficiaryName }}</td><td>{{ b.relationshipName || '-' }}</td><td>{{ b.beneficiaryPhone || '-' }}</td>
-                <td>{{ b.beneficiaryEmail || '-' }}</td><td>{{ b.nokName ? b.nokName + (b.nokPhone ? ' · ' + b.nokPhone : '') : '-' }}</td>
-                <td class="num"><b>{{ b.percentageAllocation | number: '1.0-2' }}%</b></td>
-              </tr>
-            } @empty { <tr><td colspan="6" class="muted">No beneficiaries recorded.</td></tr> }
           </tbody>
         </table>
       </div>
