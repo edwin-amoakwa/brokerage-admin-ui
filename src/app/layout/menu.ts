@@ -162,6 +162,12 @@ export const MENU: MenuGroup[] = [
         "permission": "equities.bonus-processing"
       },
       {
+        "label": "Share Transfers",
+        "route": "/equities/share-transfers",
+        "icon": "pi pi-arrows-h",
+        "permission": ["equities.share-transfers", "equities.share-transfer-approve"]
+      },
+      {
         "label": "Exchange Link",
         "route": "/equities/exchange-link",
         "icon": "pi pi-arrow-right-arrow-left",

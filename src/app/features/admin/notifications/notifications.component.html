@@ -11,8 +11,33 @@
   <p-tabpanels>
     <!-- TYPES -->
     <p-tabpanel value="types">
+      <div class="group-chips">
+        <button type="button" class="group-chip" [class.active]="!typeFilter.group" (click)="selectGroup(null)">
+          <i class="pi pi-th-large"></i> All <span class="count">{{ types.length }}</span>
+        </button>
+        @for (g of typeGroups; track g.name) {
+          <button type="button" class="group-chip" [class.active]="typeFilter.group === g.name" (click)="selectGroup(g.name)"
+                  [pTooltip]="g.on + ' of ' + g.total + ' on'" tooltipPosition="bottom">
+            <i [class]="g.icon"></i> {{ g.name }} <span class="count">{{ g.total }}</span>
+          </button>
+        }
+      </div>
       <div class="card">
-        <p-table [value]="types" [loading]="loadingTypes" size="small" dataKey="code">
+        <div class="filter-bar">
+          <div class="field grow">
+            <label class="field-label">Search</label>
+            <input pInputText [(ngModel)]="typeFilter.keyword" (ngModelChange)="applyTypeFilter()" placeholder="Name, description or code" />
+          </div>
+          <div class="field">
+            <label class="field-label">Status</label>
+            <p-select [(ngModel)]="typeFilter.state" (onChange)="applyTypeFilter()" [options]="typeStates" optionLabel="itemName" optionValue="id"
+                      [showClear]="true" placeholder="All" appendTo="body" />
+          </div>
+          @if (typeFilterActive) {
+            <p-button label="Clear" icon="pi pi-filter-slash" severity="secondary" [text]="true" (onClick)="clearTypeFilter()" />
+          }
+        </div>
+        <p-table [value]="visibleTypes" [loading]="loadingTypes" size="small" dataKey="code" rowGroupMode="subheader" groupRowsBy="module">
           <ng-template #header>
             <tr>
               <th>Notification</th>
@@ -25,6 +50,15 @@
               <th class="actions-col"></th>
             </tr>
           </ng-template>
+          <ng-template #groupheader let-t>
+            <tr class="group-row">
+              <td colspan="8">
+                <i [class]="groupIcon(t.module)"></i>
+                <span class="group-name">{{ t.module }}</span>
+                <span class="small muted">{{ groupSummary(t.module) }}</span>
+              </td>
+            </tr>
+          </ng-template>
           <ng-template #body let-t>
             <tr>
               <td>
@@ -32,7 +66,7 @@
                   {{ t.label }}
                   @if (t.customised) { <p-tag value="Customised" severity="info" [rounded]="true" /> }
                 </div>
-                <div class="small muted">{{ t.module }} · {{ t.description }}</div>
+                <div class="small muted">{{ t.description }}</div>
               </td>
               <td class="text-center"><p-toggleswitch [(ngModel)]="t.enabled" (onChange)="toggle(t, 'enabled', $event.checked)" /></td>
               <td class="text-center"><p-toggleswitch [(ngModel)]="t.email" [disabled]="!t.enabled" (onChange)="toggle(t, 'email', $event.checked)" /></td>
@@ -55,7 +89,7 @@
               </td>
             </tr>
           </ng-template>
-          <ng-template #emptymessage><tr><td colspan="8">No notification types.</td></tr></ng-template>
+          <ng-template #emptymessage><tr><td colspan="8">{{ typeFilterActive ? 'No notifications match these filters.' : 'No notification types.' }}</td></tr></ng-template>
         </p-table>
         <p class="small muted note">
           WhatsApp has no provider connected yet: WhatsApp messages are rendered and recorded in the message log (and the server log)

@@ -42,6 +42,23 @@ export class NotificationsComponent implements OnInit {
   // types
   types: any[] = [];
   loadingTypes = false;
+  /** The types the group, status and search filters leave, in catalogue order (so groups stay together). */
+  visibleTypes: any[] = [];
+  typeGroups: { name: string; icon: string; total: number; on: number }[] = [];
+  typeFilter: { group: string | null; state: string | null; keyword: string } = { group: null, state: null, keyword: '' };
+  readonly typeStates = [
+    { id: 'on', itemName: 'On' },
+    { id: 'off', itemName: 'Off' },
+    { id: 'customised', itemName: 'Customised' },
+  ];
+  private readonly groupIcons: Record<string, string> = {
+    'Onboarding & KYC': 'pi pi-id-card',
+    'Client messages': 'pi pi-comments',
+    'Cash & funding': 'pi pi-wallet',
+    'Orders & trading': 'pi pi-chart-line',
+    'Share transfers': 'pi pi-arrows-h',
+    'Case management': 'pi pi-briefcase',
+  };
 
   // wording editor
   editing: any = null;
@@ -100,7 +117,54 @@ export class NotificationsComponent implements OnInit {
     this.loadingTypes = false;
     if (response.success) {
       this.types = response.data;
+      this.applyTypeFilter();
     }
+  }
+
+  groupIcon(name: string): string {
+    return this.groupIcons[name] || 'pi pi-bell';
+  }
+
+  selectGroup(name: string | null) {
+    this.typeFilter.group = this.typeFilter.group === name ? null : name;
+    this.applyTypeFilter();
+  }
+
+  clearTypeFilter() {
+    this.typeFilter = { group: null, state: null, keyword: '' };
+    this.applyTypeFilter();
+  }
+
+  get typeFilterActive(): boolean {
+    return !!(this.typeFilter.group || this.typeFilter.state || this.typeFilter.keyword.trim());
+  }
+
+  /** Rebuilds the group chips (counts over all types) and the rows the filters leave. */
+  applyTypeFilter() {
+    const groups = new Map<string, { name: string; icon: string; total: number; on: number }>();
+    for (const t of this.types) {
+      const g = groups.get(t.module) ?? { name: t.module, icon: this.groupIcon(t.module), total: 0, on: 0 };
+      g.total++;
+      if (t.enabled) {
+        g.on++;
+      }
+      groups.set(t.module, g);
+    }
+    this.typeGroups = [...groups.values()];
+
+    const { group, state } = this.typeFilter;
+    const keyword = this.typeFilter.keyword.trim().toLowerCase();
+    this.visibleTypes = this.types.filter((t) =>
+      (!group || t.module === group)
+      && (!state || (state === 'on' && t.enabled) || (state === 'off' && !t.enabled) || (state === 'customised' && t.customised))
+      && (!keyword || [t.label, t.description, t.code, t.module].some((v) => (v || '').toLowerCase().includes(keyword))));
+  }
+
+  /** How many of a group's rows are showing, and how many of those are on, for its sub-header. */
+  groupSummary(name: string): string {
+    const rows = this.visibleTypes.filter((t) => t.module === name);
+    const on = rows.filter((t) => t.enabled).length;
+    return `${rows.length} ${rows.length === 1 ? 'notification' : 'notifications'} · ${on} on`;
   }
 
   async toggle(type: any, field: 'enabled' | 'email' | 'sms' | 'whatsapp' | 'inapp', value: boolean) {
@@ -129,6 +193,7 @@ export class NotificationsComponent implements OnInit {
 
   private replaceType(row: any) {
     this.types = this.types.map((t) => (t.code === row.code ? row : t));
+    this.applyTypeFilter();
     if (this.editing?.code === row.code) {
       this.editing = row;
     }

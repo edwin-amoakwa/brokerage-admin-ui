@@ -1,6 +1,6 @@
 {
   "/api": {
-    "target": "http://localhost:8080/brokerage-admin",
+    "target": "http://localhost:8080/orbit-api",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "warn"

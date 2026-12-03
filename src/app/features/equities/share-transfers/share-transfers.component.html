@@ -1,0 +1,331 @@
+@switch (view) {
+  @case ('list') {
+    <app-page-header title="Share Transfers" subtitle="Shares moving into or out of client accounts outside of trading: from another broker, to another broker, or between our accounts">
+      <p-button label="Refresh" icon="pi pi-refresh" severity="secondary" [outlined]="true" (onClick)="reload(); loadSummary()" />
+      <p-button label="New transfer" icon="pi pi-plus" (onClick)="newTransfer()" />
+    </app-page-header>
+
+    <app-stat-tiles [tiles]="tiles" />
+
+    <div class="chips">
+      @for (c of chips; track c.id) {
+        <button type="button" class="chip" [class.active]="chip === c.id" (click)="pickChip(c.id)">{{ c.label }} <span class="count">{{ c.count || 0 }}</span></button>
+      }
+    </div>
+
+    <div class="card">
+      <div class="filter-bar">
+        <div class="field grow">
+          <label class="field-label">Search</label>
+          <input pInputText [(ngModel)]="filter.keyword" placeholder="Transfer no, account, broker or CSD reference" (keyup.enter)="reload()" />
+        </div>
+        <div class="field">
+          <label class="field-label">Direction</label>
+          <p-select [(ngModel)]="filter.direction" [options]="directions" optionLabel="itemName" optionValue="id" [showClear]="true" placeholder="All" appendTo="body" />
+        </div>
+        <div class="field">
+          <label class="field-label">Status</label>
+          <p-select [(ngModel)]="filter.status" [options]="statuses" optionLabel="itemName" optionValue="id" [showClear]="true" placeholder="All" appendTo="body" />
+        </div>
+        <div class="field"><label class="field-label">From</label><input type="date" pInputText [(ngModel)]="filter.fromDate" /></div>
+        <div class="field"><label class="field-label">To</label><input type="date" pInputText [(ngModel)]="filter.toDate" /></div>
+        <p-button label="Search" icon="pi pi-search" (onClick)="chip = ''; reload()" />
+      </div>
+
+      <p-table [value]="rows" dataKey="id" [lazy]="true" (onLazyLoad)="load($event)" [paginator]="true" [rows]="25" [rowsPerPageOptions]="[10, 25, 50, 100]"
+               [first]="first" [totalRecords]="total" [loading]="loading" size="small">
+        <ng-template #header>
+          <tr><th>Transfer</th><th>Direction</th><th>Account</th><th>Shares</th><th>Counterparty</th><th>Requested</th><th>Status</th><th class="actions-col"></th></tr>
+        </ng-template>
+        <ng-template #body let-r>
+          <tr class="clickable" (click)="open(r)">
+            <td><div class="mono">{{ r.transferNo }}</div><div class="small muted">{{ r.reason }}</div></td>
+            <td><p-tag [value]="r.directionLabel" [severity]="directionSeverity(r.direction)" /></td>
+            <td>
+              <div class="strong">{{ r.accountName }}</div>
+              <div class="small muted">{{ r.accountCode }}@if (r.counterAccountCode) { → {{ r.counterAccountCode }} }</div>
+            </td>
+            <td><div>{{ r.shares }}</div><div class="small muted">{{ r.totalQuantity | number: '1.0-0' }} shares</div></td>
+            <td>{{ r.direction === 'INTERNAL' ? 'Internal' : r.counterparty || '-' }}@if (r.counterpartyCsdAccount) { <div class="small muted">CSD {{ r.counterpartyCsdAccount }}</div> }</td>
+            <td>{{ r.requestedAt | date: 'dd/MM/yyyy HH:mm' }}<div class="small muted">{{ r.requestedByInvestor ? 'Client (app)' : r.requestedBy }}</div></td>
+            <td><p-tag [value]="r.statusLabel" [severity]="statusSeverity(r.status)" /></td>
+            <td class="actions-col"><p-button label="Open" [text]="true" size="small" (onClick)="open(r)" /></td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage><tr><td colspan="8">No share transfers match.</td></tr></ng-template>
+      </p-table>
+      <p class="small muted note">Holdings change only when a transfer is posted. Posted transfers are not trades: they have no fees or contract note and do not appear in Trade Records.</p>
+    </div>
+  }
+
+  @case ('form') {
+    <app-page-header [title]="editingId ? 'Edit ' + (t?.transferNo || 'transfer') : 'New share transfer'" subtitle="Saved as a draft until submitted. Someone other than the maker approves it before anything moves.">
+      <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" (onClick)="cancelForm()" />
+    </app-page-header>
+
+    <div class="direction-grid" role="group" aria-label="Direction">
+      @for (d of directions; track d.id) {
+        <button type="button" class="direction" [class.active]="form.direction === d.id" [attr.aria-pressed]="form.direction === d.id"
+                [disabled]="editingId && t?.requestedByInvestor" (click)="setDirection($any(d.id))">
+          <span class="direction-title">{{ d.itemName }}</span>
+          <span class="small muted">{{ d.text }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="row g-3">
+      <div class="col-xl-8">
+        <div class="card">
+          <div class="card-title">{{ form.direction === 'INTERNAL' ? 'Accounts' : 'Client and counterparty' }}</div>
+          <div class="form-grid">
+            <div class="field">
+              <label class="field-label">Client account</label>
+              <app-entity-picker kind="account" [value]="account" (selected)="selectAccount($event)" buttonLabel="Find account"
+                                 [disabled]="!!(editingId && t?.requestedByInvestor)" />
+            </div>
+            @if (form.direction === 'INTERNAL') {
+              <div class="field">
+                <label class="field-label">Receiving account</label>
+                <app-entity-picker kind="account" [value]="counterAccount" (selected)="counterAccount = $event" buttonLabel="Find account" />
+              </div>
+            } @else {
+              <div class="field">
+                <label class="field-label" for="st-counterparty">{{ form.direction === 'IN' ? 'Delivering broker (or "Registrar")' : 'Receiving broker' }}</label>
+                <input id="st-counterparty" pInputText [(ngModel)]="form.counterparty" maxlength="150" placeholder="Broker name or participant code" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="st-csd">Client's CSD account at that broker</label>
+                <input id="st-csd" pInputText [(ngModel)]="form.counterpartyCsdAccount" maxlength="60" />
+              </div>
+            }
+            <div class="field">
+              <label class="field-label">Reason</label>
+              <p-select [(ngModel)]="form.reason" [options]="reasons[$any(form.direction)]" [editable]="true" appendTo="body" />
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="st-notes">Notes</label>
+            <textarea id="st-notes" pTextarea [(ngModel)]="form.notes" rows="2" class="w-full" maxlength="1000"></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Shares</div>
+            <p-button label="Add stock" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="addLine()" />
+          </div>
+          <p-table [value]="lines" size="small">
+            <ng-template #header>
+              <tr><th>Stock</th><th class="text-right">Quantity</th>
+                <th class="text-right">{{ form.direction === 'IN' ? 'Cost price (GHS)' : 'Average cost' }}</th>
+                <th>{{ form.direction === 'IN' ? 'Market price' : 'Available' }}</th><th></th></tr>
+            </ng-template>
+            <ng-template #body let-l let-i="rowIndex">
+              <tr>
+                <td style="min-width: 220px">
+                  <p-select [(ngModel)]="l.stockId" [options]="stocks" optionLabel="itemName" optionValue="id" [filter]="true" placeholder="Choose stock"
+                            appendTo="body" styleClass="w-full" (onChange)="refreshPosition(l)" />
+                </td>
+                <td class="text-right"><p-inputNumber [(ngModel)]="l.quantity" [min]="1" [useGrouping]="true" inputStyleClass="num-input" [attr.aria-label]="'Quantity'" /></td>
+                <td class="text-right">
+                  @if (form.direction === 'IN') {
+                    <p-inputNumber [(ngModel)]="l.costPrice" [min]="0" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="4" inputStyleClass="num-input" placeholder="From statement" />
+                  } @else {
+                    <span class="muted">{{ l.position ? (l.position.averageCost | number: '1.2-4') : '-' }}</span>
+                  }
+                </td>
+                <td>
+                  @if (form.direction === 'IN') {
+                    <span class="small muted">{{ l.position?.marketPrice ? (l.position.marketPrice | number: '1.2-4') : '-' }}</span>
+                  } @else if (lineCheck(l); as c) {
+                    <span class="small" [class.bad]="c.bad" [class.ok]="!c.bad">{{ c.text }}</span>
+                  } @else {
+                    <span class="small muted">Pick the account and stock</span>
+                  }
+                </td>
+                <td class="text-right"><p-button icon="pi pi-times" [text]="true" severity="danger" size="small" (onClick)="removeLine(i)" ariaLabel="Remove line" /></td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage><tr><td colspan="5">Add at least one stock.</td></tr></ng-template>
+          </p-table>
+          <p class="small muted note">
+            @if (form.direction === 'IN') {
+              The cost price comes from the delivering broker's statement, so gains on a later sale are right. Leave it blank only when no cost is known.
+            } @else {
+              Average cost is worked out from the holding. Available = held, less shares locked by other transfers and working sell orders.
+            }
+          </p>
+        </div>
+      </div>
+
+      <div class="col-xl-4">
+        <div class="card summary">
+          <div class="card-title">Summary</div>
+          <div class="kv"><span>Direction</span><strong>{{ directions[form.direction === 'IN' ? 0 : form.direction === 'OUT' ? 1 : 2].itemName }}</strong></div>
+          <div class="kv"><span>Stocks</span><strong>{{ lines.length }}</strong></div>
+          <div class="kv"><span>Total shares</span><strong>{{ totalQuantity | number: '1.0-0' }}</strong></div>
+          <div class="kv"><span>Value at last price</span><strong>GHS {{ totalValue | number: '1.0-0' }}</strong></div>
+          <div class="effect">{{ effect }}</div>
+          <div class="check-row">
+            <p-checkbox [(ngModel)]="form.notifyClient" [binary]="true" inputId="st-notify" />
+            <label for="st-notify">Notify the client at each step</label>
+          </div>
+          <p-button label="Save and submit" icon="pi pi-send" styleClass="w-full" [loading]="saving" (onClick)="save(true)" />
+          <p-button label="Save draft" icon="pi pi-save" severity="secondary" [outlined]="true" styleClass="w-full" [disabled]="saving" (onClick)="save(false)" />
+          <p class="small muted">Documents are added on the next page, after saving.</p>
+        </div>
+      </div>
+    </div>
+  }
+
+  @case ('detail') {
+    <app-page-header [title]="t.transferNo" [subtitle]="t.accountName + ' · ' + t.accountCode + (t.counterAccountCode ? ' → ' + t.counterAccountCode : '') + (t.counterparty ? ' · ' + t.counterparty : '')">
+      <p-tag [value]="t.directionLabel" [severity]="directionSeverity(t.direction)" />
+      <p-tag [value]="t.statusLabel" [severity]="statusSeverity(t.status)" />
+      @if (t.canEdit) { <p-button label="Edit" icon="pi pi-pencil" severity="secondary" [outlined]="true" (onClick)="editTransfer()" /> }
+      <p-button label="Back to Share Transfers" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" (onClick)="backToList()" />
+    </app-page-header>
+
+    @if (t.status !== 'CANCELLED' && t.status !== 'REJECTED') {
+      <ol class="steps card" aria-label="Progress">
+        @for (s of steps; track s.label; let i = $index) {
+          <li class="step" [class]="'step ' + s.state">
+            <span class="dot">@if (s.state === 'done') { <i class="pi pi-check"></i> } @else { {{ i + 1 }} }</span>
+            <div><div class="step-label">{{ s.label }}</div><div class="small muted">{{ s.sub }}</div></div>
+          </li>
+        }
+      </ol>
+    }
+    @if (t.statusNote && (t.status === 'RETURNED' || t.status === 'REJECTED')) {
+      <div class="status-note" [class.rejected]="t.status === 'REJECTED'">
+        <i class="pi pi-exclamation-triangle"></i>
+        <div><strong>{{ t.status === 'RETURNED' ? 'Returned for correction' : 'Rejected' }}</strong><div>{{ t.statusNote }}</div></div>
+      </div>
+    }
+
+    <div class="row g-3">
+      <div class="col-xl-8">
+        <div class="card">
+          <div class="card-title">Shares</div>
+          <p-table [value]="t.lines" size="small">
+            <ng-template #header>
+              <tr><th>Stock</th><th class="text-right">Quantity</th><th class="text-right">{{ t.direction === 'IN' ? 'Cost price' : 'Average cost' }}</th>
+                @if (t.status !== 'POSTED') { <th class="text-right">Held now</th><th class="text-right">{{ t.direction === 'IN' ? 'After posting' : 'Free to move' }}</th> }</tr>
+            </ng-template>
+            <ng-template #body let-l>
+              <tr>
+                <td><strong>{{ l.stockCode }}</strong> <span class="small muted">{{ l.stockName }}</span></td>
+                <td class="text-right">{{ l.quantity | number: '1.0-0' }}</td>
+                <td class="text-right">
+                  @if (t.direction === 'IN' || t.status === 'POSTED') {
+                    {{ l.costPrice ? (l.costPrice | number: '1.2-4') : 'Market price at posting' }}
+                    @if (l.costEstimated) { <i class="pi pi-flag bad" pTooltip="No cost was known: the market price on the posting date was used"></i> }
+                  } @else {
+                    {{ l.averageCost | number: '1.2-4' }}
+                  }
+                </td>
+                @if (t.status !== 'POSTED') {
+                  <td class="text-right">{{ l.held | number: '1.0-0' }}</td>
+                  <td class="text-right" [class.bad]="t.direction !== 'IN' && l.quantity > l.available">
+                    {{ t.direction === 'IN' ? ((l.held + l.quantity) | number: '1.0-0') : (l.available | number: '1.0-0') }}
+                  </td>
+                }
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Documents</div>
+          @for (d of t.documents; track d.id) {
+            <div class="doc">
+              <i class="pi pi-file"></i>
+              <div class="grow"><a class="clickable" (click)="download(d)">{{ d.fileName }}</a>
+                <div class="small muted">{{ d.docType }} · {{ d.uploadedBy }} · {{ d.uploadedAt | date: 'dd/MM/yyyy HH:mm' }}</div></div>
+              @if (isOpen) { <p-button icon="pi pi-trash" [text]="true" severity="danger" size="small" (onClick)="removeDocument(d)" ariaLabel="Remove document" /> }
+            </div>
+          } @empty {
+            <p class="small muted">No documents yet.</p>
+          }
+          @if (isOpen) {
+            <div class="upload">
+              <p-select [(ngModel)]="upload.docType" [options]="docTypes" appendTo="body" [editable]="true" />
+              <input #fileInput type="file" (change)="pickFile($event)" accept=".pdf,.png,.jpg,.jpeg,.gif,.txt,.csv,.doc,.docx,.xls,.xlsx" />
+              <p-button label="Upload" icon="pi pi-upload" size="small" [disabled]="!upload.file || busy" (onClick)="uploadDocument(fileInput)" />
+            </div>
+          }
+        </div>
+
+        <div class="card">
+          <div class="card-title">History</div>
+          @for (h of t.history; track $index) {
+            <div class="event">
+              <span class="small muted when">{{ h.at | date: 'dd/MM/yyyy HH:mm' }}</span>
+              <div><div class="strong">{{ h.action }}</div><div class="small muted">{{ h.actor }}@if (h.note) { · {{ h.note }} }</div></div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="col-xl-4">
+        @if (nextAction; as a) {
+          <div class="card action-card">
+            <div class="card-title">{{ a.label }}</div>
+            <p class="small">{{ a.text }}</p>
+            <p-button [label]="a.label" icon="pi pi-check" styleClass="w-full" [loading]="busy" [disabled]="!!a.disabledReason" (onClick)="a.run()" />
+            @if (a.disabledReason) { <p class="small bad">{{ a.disabledReason }}</p> }
+            <div class="secondary-actions">
+              @if (canReturn) { <p-button label="Return for correction" severity="secondary" [outlined]="true" size="small" (onClick)="openAction('return')" /> }
+              @if (isOpen) { <p-button label="Reject" severity="danger" [outlined]="true" size="small" (onClick)="openAction('reject')" /> }
+              @if (isOpen) { <p-button label="Cancel" severity="secondary" [text]="true" size="small" (onClick)="openAction('cancel')" /> }
+            </div>
+          </div>
+        } @else if (t.status === 'POSTED') {
+          <div class="card action-card done">
+            <div class="card-title">Posted</div>
+            <p class="small">Posted {{ t.postedAt | date: 'dd/MM/yyyy HH:mm' }} by {{ t.postedBy }}, settlement {{ t.settlementDate | date: 'dd/MM/yyyy' }}.
+              To undo it, raise a transfer the other way.</p>
+          </div>
+        }
+
+        <div class="card">
+          <div class="card-title">Details</div>
+          <div class="kv"><span>Reason</span><span>{{ t.reason || '-' }}</span></div>
+          <div class="kv"><span>Requested</span><span>{{ t.requestedByInvestor ? t.requestedBy + ' (app)' : t.requestedBy }}</span></div>
+          <div class="kv"><span>Maker</span><span>{{ t.makerName || '-' }}</span></div>
+          <div class="kv"><span>Documents checked</span><span>{{ t.verifiedBy || '-' }}</span></div>
+          <div class="kv"><span>Approved by</span><span>{{ t.checkerName || '-' }}</span></div>
+          <div class="kv"><span>CSD reference</span><span>{{ t.csdReference || '-' }}</span></div>
+          <div class="kv"><span>Client notified</span><span>{{ t.notifyClient ? 'Yes' : 'No' }}</span></div>
+          @if (t.notes) { <div class="notes">{{ t.notes }}</div> }
+        </div>
+      </div>
+    </div>
+
+    <p-dialog [header]="action?.title || ''" [visible]="!!action" (visibleChange)="!$event && (action = null)" [modal]="true" [style]="{ width: '520px', maxWidth: '96vw' }" appendTo="body">
+      @if (action) {
+        @if (action.kind === 'confirm') {
+          <div class="field">
+            <label class="field-label" for="st-ref">CSD confirmation reference</label>
+            <input id="st-ref" pInputText [(ngModel)]="action.csdReference" class="w-full" maxlength="80" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="st-settle">Settlement date</label>
+            <input id="st-settle" type="date" pInputText [(ngModel)]="action.settlementDate" [max]="action.settlementDate" />
+          </div>
+          <p class="small muted">Posting adds or removes the shares on the holding now and tells the client.</p>
+        } @else {
+          <div class="field">
+            <label class="field-label" for="st-note">{{ action.kind === 'cancel' ? 'Note (optional)' : 'Reason (the client sees this)' }}</label>
+            <textarea id="st-note" pTextarea [(ngModel)]="action.note" rows="4" class="w-full" maxlength="1000"></textarea>
+          </div>
+        }
+      }
+      <ng-template #footer>
+        <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="action = null" />
+        <p-button [label]="action?.kind === 'confirm' ? 'Confirm and post' : action?.kind === 'return' ? 'Return' : action?.kind === 'reject' ? 'Reject' : 'Cancel transfer'"
+                  [severity]="action?.kind === 'reject' ? 'danger' : undefined" [loading]="busy" (onClick)="runAction()" />
+      </ng-template>
+    </p-dialog>
+  }
+}
