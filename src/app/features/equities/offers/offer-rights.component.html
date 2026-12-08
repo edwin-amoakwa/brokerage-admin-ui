@@ -1,0 +1,154 @@
+<div class="row g-3">
+  <div class="col-xl-5">
+    <div class="card">
+      <div class="card-title">Rights terms</div>
+      <div class="kv"><span>Existing stock</span><span>{{ o.stockCode }} · {{ o.stockName }}</span></div>
+      <div class="kv"><span>Rights security</span><span>{{ o.rightsStockCode || (o.stockCode + '-R') }}</span></div>
+      <div class="kv"><span>Ratio</span><span>{{ o.ratioNew }} new for every {{ o.ratioHeld }} held</span></div>
+      <div class="kv"><span>Rights price</span><span>GHS {{ money(o.offerPrice) }}</span></div>
+      <div class="kv"><span>Ex-rights date</span><span>{{ dt(o.exRightsDate, false) }}</span></div>
+      <div class="kv"><span>Qualifying date</span><span>{{ dt(o.qualifyingDate, false) }}</span></div>
+      <div class="kv"><span>Rights trade on the GSE</span><span>{{ dt(o.rightsTradingStart, false) }} – {{ dt(o.rightsTradingEnd, false) }}</span></div>
+      <div class="kv"><span>Client cut-off</span><span>{{ dt(o.cutoffAt, true) }}</span></div>
+      <div class="kv"><span>Offer closes</span><span>{{ dt(o.closesAt, true) }}</span></div>
+      <div class="kv"><span>Extra shares</span><span>{{ o.extraAllowed ? 'Allowed, multiples of ' + qty(o.multiples) : 'Not allowed' }}</span></div>
+    </div>
+  </div>
+  <div class="col-xl-7">
+    <div class="card">
+      <div class="card-title">What a client can do</div>
+      <ul class="plain-list small">
+        <li><strong>Take up all or some:</strong> pay GHS {{ money(o.offerPrice) }} for each right used. Always allotted in full.</li>
+        @if (o.extraAllowed) { <li><strong>Ask for extra shares:</strong> only when taking up all rights. Allotted after close; the rest refunded.</li> }
+        <li><strong>Sell rights:</strong> an ordinary sell order on {{ o.rightsStockCode || (o.stockCode + '-R') }} until {{ dt(o.rightsTradingEnd, false) }}.</li>
+        <li><strong>Do nothing:</strong> the rights lapse at close and are worth nothing.</li>
+      </ul>
+      @if (o.entitlementSummary; as s) {
+        <div class="kv-grid">
+          <div class="kv"><span>Clients with rights</span><strong>{{ s.accounts | number }}</strong></div>
+          <div class="kv"><span>Rights</span><strong>{{ s.rights | number }}</strong></div>
+          <div class="kv"><span>Value if all taken up</span><strong>GHS {{ money(s.value) }}</strong></div>
+          <div class="kv"><span>Differences to review</span><strong [class.warn-text]="s.differences">{{ s.differences | number }}</strong></div>
+          @if (o.rightsCreditedAt) {
+            <div class="kv"><span>Responded</span><strong>{{ s.responded | number }}</strong></div>
+            <div class="kv"><span>Rights taken up</span><strong>{{ s.rightsTakenUp | number }}</strong></div>
+            <div class="kv"><span>Extra shares asked for</span><strong>{{ s.extraShares | number }}</strong></div>
+            <div class="kv"><span>No response yet</span><strong [class.warn-text]="s.noResponse">{{ s.noResponse | number }}</strong></div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div class="card-title">Entitlements</div>
+    <div class="action-buttons">
+      @if (o.can?.loadEntitlements) {
+        <p-button label="Work out from our holdings" icon="pi pi-calculator" severity="secondary" [outlined]="true" [loading]="busy.on" (onClick)="computeEntitlements()" />
+        <input #entInput type="file" accept=".xls,.xlsx" class="hidden-file" (change)="uploadEntitlements(entInput)" aria-label="Registrar's list" />
+        <p-button label="Upload registrar's list" icon="pi pi-upload" severity="secondary" [outlined]="true" [disabled]="busy.on" (onClick)="entInput.click()" />
+        <app-upload-template file="rights-entitlements-upload-template.xlsx" />
+      }
+      @if (o.phase === 'SETUP') {
+        <p-button label="Credit rights" icon="pi pi-check" [loading]="busy.on" [disabled]="!o.can?.creditRights" [pTooltip]="o.blocks?.creditRights || ''" (onClick)="creditRights()" />
+      }
+    </div>
+  </div>
+  <p class="small muted">
+    @if (o.rightsCreditedAt) {
+      Rights credited {{ dt(o.rightsCreditedAt, true) }} by {{ o.rightsCreditedBy || '-' }}.
+    } @else if (o.entitlementsLoadedAt) {
+      Loaded by {{ o.entitlementsLoadedBy }}, {{ dt(o.entitlementsLoadedAt, true) }}. {{ o.registrarListLoaded ? "Registrar's list loaded." : "Registrar's list not loaded yet." }}
+    } @else {
+      Not loaded yet. Work them out from our holdings on the qualifying date, then check against the registrar's list (Excel: CSD number or account code, holding).
+    }
+    @if (o.entitlementsLoadedAt && o.blocks?.creditRights; as why) { <span class="bad"> {{ why }}</span> }
+  </p>
+  @if (byMatchList().length) {
+    <div class="match-legend">
+      @for (m of byMatchList(); track m.key) {
+        <span class="legend-item" [pTooltip]="matchMeaning[m.key]?.text || ''"><p-tag [value]="(matchMeaning[m.key]?.label || m.key) + ' ' + m.count" [severity]="matchMeaning[m.key]?.severity || 'secondary'" /></span>
+      }
+    </div>
+  }
+  @if (registrarList; as entResult) {
+    <div class="status-note">
+      <i class="pi pi-info-circle"></i>
+      <div><strong>Registrar's list loaded</strong>
+        <div class="small">{{ entResult.notOurs || 0 }} rows were not our clients. {{ entResult.problems?.length || 0 }} rows had problems.</div>
+        @for (p of entResult.problems || []; track $index) { <div class="small">Line {{ p.line }} {{ p.reference }}: {{ p.issue }}</div> }
+      </div>
+    </div>
+  }
+  <div class="filter-bar">
+    <div class="field grow">
+      <label class="field-label" for="of-ent-k">Search</label>
+      <input id="of-ent-k" pInputText [(ngModel)]="entFilter.keyword" placeholder="Account, name or CSD no" (keyup.enter)="loadEntitlements()" />
+    </div>
+    <div class="field">
+      <label class="field-label">Show</label>
+      <p-select [(ngModel)]="entFilter.filter" [options]="[{ id: 'differences', itemName: 'Differences only' }]" optionLabel="itemName" optionValue="id"
+                [showClear]="true" placeholder="Everyone" appendTo="body" (onChange)="loadEntitlements()" />
+    </div>
+    <p-button label="Search" icon="pi pi-search" (onClick)="loadEntitlements()" />
+  </div>
+  <p-table [value]="ents" dataKey="id" [paginator]="ents.length > 25" [rows]="25" [loading]="entsLoading" size="small">
+    <ng-template #header>
+      <tr><th>Client</th><th>CSD number</th><th class="text-right">Our holding</th><th class="text-right">Registrar's holding</th>
+        <th class="text-right">Rights</th><th>Check</th></tr>
+    </ng-template>
+    <ng-template #body let-e>
+      <tr>
+        <td><div class="strong">{{ e.accountName }}</div><div class="small muted">{{ e.accountCode }}</div></td>
+        <td>{{ e.csdNumber || '-' }}</td>
+        <td class="text-right">{{ e.ourHolding | number }}</td>
+        <td class="text-right">{{ e.registrarHolding == null ? '-' : (e.registrarHolding | number) }}</td>
+        <td class="text-right">{{ e.rights | number }}@if (e.credited) { <i class="pi pi-check ok" pTooltip="Credited"></i> }</td>
+        <td>
+          <p-tag [value]="matchMeaning[e.matchStatus]?.label || e.matchStatus" [severity]="matchMeaning[e.matchStatus]?.severity || 'secondary'" />
+          @if (e.matchStatus !== 'MATCH') { <div class="small muted">{{ matchMeaning[e.matchStatus]?.text }}</div> }
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage><tr><td colspan="6">No entitlements{{ entFilter.filter || entFilter.keyword ? ' match' : ' loaded yet' }}.</td></tr></ng-template>
+  </p-table>
+  <p class="small muted note">The registrar's list decides the rights. Our holdings are a check: a difference usually means shares moved near the qualifying date, or shares held through another broker.</p>
+</div>
+
+@if (o.rightsCreditedAt) {
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">Client responses</div>
+      @if (o.can?.remind) {
+        <p-button [label]="'Remind ' + qty(o.entitlementSummary?.noResponse) + ' clients with no response'" icon="pi pi-bell" severity="secondary" [outlined]="true"
+                  [loading]="busy.on" [disabled]="!o.entitlementSummary?.noResponse" (onClick)="remind()" />
+      }
+    </div>
+    <div class="chips">
+      @for (c of responseChips; track c.label) {
+        <button type="button" class="chip" [class.active]="respFilter === c.id" (click)="pickResponse(c.id)">{{ c.label }}@if (c.count != null) { <span class="count">{{ c.count }}</span> }</button>
+      }
+    </div>
+    <p-table [value]="responses" dataKey="id" [paginator]="responses.length > 25" [rows]="25" [loading]="respLoading" size="small">
+      <ng-template #header>
+        <tr><th>Client</th><th class="text-right">Rights held now</th><th class="text-right">Taken up</th><th class="text-right">Extra asked</th>
+          <th class="text-right">On hold (GHS)</th><th>Application</th><th>Response</th></tr>
+      </ng-template>
+      <ng-template #body let-r>
+        <tr>
+          <td><div class="strong">{{ r.accountName }}</div><div class="small muted">{{ r.accountCode }} · entitled to {{ r.rights | number }}</div></td>
+          <td class="text-right">{{ r.rightsHeld | number }}</td>
+          <td class="text-right">{{ r.rightsTakenUp | number }}</td>
+          <td class="text-right">{{ r.extraShares | number }}</td>
+          <td class="text-right">{{ ((r.rightsTakenUp || 0) + (r.extraShares || 0)) ? money(((r.rightsTakenUp || 0) + (r.extraShares || 0)) * o.offerPrice) : '-' }}</td>
+          <td class="mono">{{ r.applicationNo || '-' }}</td>
+          <td><p-tag [value]="responseLabels[r.response]?.label || r.response || '-'" [severity]="responseLabels[r.response]?.severity || 'secondary'" /></td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage><tr><td colspan="7">No clients match.</td></tr></ng-template>
+    </p-table>
+    <p class="small muted note">"Rights held now" = rights credited, less rights sold, plus rights bought on the GSE. A client can take up only what they hold now. Amounts on hold exclude the application fee.</p>
+  </div>
+}

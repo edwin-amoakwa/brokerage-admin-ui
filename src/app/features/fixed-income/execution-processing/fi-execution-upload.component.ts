@@ -7,6 +7,7 @@ import { TabsModule } from 'primeng/tabs';
 import { ApiService, readFileAsUpload } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { UploadTemplateComponent } from '../../../shared/upload-template/upload-template.component';
 
 /**
  * Excel upload of fixed-income executions keyed by order number (JSF
@@ -16,7 +17,7 @@ import { PageHeaderComponent } from '../../../shared/page-header/page-header.com
  */
 @Component({
   selector: 'app-fi-execution-upload',
-  imports: [DatePipe, DecimalPipe, RouterLink, ButtonModule, TableModule, TabsModule, PageHeaderComponent],
+  imports: [UploadTemplateComponent, DatePipe, DecimalPipe, RouterLink, ButtonModule, TableModule, TabsModule, PageHeaderComponent],
   templateUrl: './fi-execution-upload.component.html',
   styleUrl: './fi-execution-upload.component.scss',
 })

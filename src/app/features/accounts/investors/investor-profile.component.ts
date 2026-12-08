@@ -12,8 +12,9 @@ import { SessionService } from '../../../core/session.service';
 import { FLAG_LABELS, STAGE_LABELS, SectionStatus, kycStatuses, stageOf } from '../shared/investor-kyc';
 import { InvestorKycComponent } from '../shared/investor-kyc.component';
 import { ImageViewerComponent } from '../shared/image-viewer.component';
+import { AmlRiskPanelComponent } from '../shared/aml-risk-panel.component';
 
-type Tab = 'overview' | 'kyc' | 'accounts' | 'bank' | 'activity';
+type Tab = 'overview' | 'kyc' | 'accounts' | 'bank' | 'aml' | 'activity';
 
 /**
  * Investor profile (/accounts/investors/:id): header with status, onboarding
@@ -24,7 +25,7 @@ type Tab = 'overview' | 'kyc' | 'accounts' | 'bank' | 'activity';
  */
 @Component({
   selector: 'app-investor-profile',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, ButtonModule, DialogModule, PasswordModule, ToggleSwitchModule, InvestorKycComponent, ImageViewerComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, ButtonModule, DialogModule, PasswordModule, ToggleSwitchModule, InvestorKycComponent, ImageViewerComponent, AmlRiskPanelComponent],
   templateUrl: './investor-profile.component.html',
   styleUrls: ['../shared/investor-ui.scss', './investor-profile.component.scss'],
 })
@@ -58,6 +59,7 @@ export class InvestorProfileComponent implements OnInit {
     { key: 'kyc', label: 'KYC details' },
     { key: 'accounts', label: 'Accounts' },
     { key: 'bank', label: 'Bank and wallets' },
+    { key: 'aml', label: 'AML risk' },
     { key: 'activity', label: 'Activity' },
   ];
 

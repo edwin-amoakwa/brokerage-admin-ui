@@ -4,6 +4,7 @@ import { CorporateActionsComponent } from './corporate-actions/corporate-actions
 import { ExecutionProcessingComponent } from './execution-processing/execution-processing.component';
 import { ExecutionUploadComponent } from './execution-processing/execution-upload.component';
 import { ExecutionsComponent } from './executions/executions.component';
+import { OffersComponent } from './offers/offers.component';
 import { OrderBatchesComponent } from './order-batches/order-batches.component';
 import { OrderUploadComponent } from './order-upload/order-upload.component';
 import { ExchangeLinkComponent } from './exchange-link/exchange-link.component';
@@ -27,5 +28,6 @@ export const EQUITIES_ROUTES: Routes = [
   { path: 'bonus-issues', component: CorporateActionsComponent, data: { permission: 'equities.bonus-issues', title: 'Bonus Shares', kind: 'bonus' } },
   { path: 'bonus-processing', component: CorporateActionProcessingComponent, data: { permission: 'equities.bonus-processing', title: 'Bonus Processing', kind: 'bonus' } },
   { path: 'share-transfers', component: ShareTransfersComponent, data: { permission: ['equities.share-transfers', 'equities.share-transfer-approve'], title: 'Share Transfers' } },
+  { path: 'offers', component: OffersComponent, data: { permission: ['equities.offers', 'equities.offer-approve'], title: 'IPOs & Rights Issues' } },
   { path: 'exchange-link', component: ExchangeLinkComponent, data: { permission: ['equities.exchange-link', 'admin.exchange-link-settings'], title: 'Exchange Link' } },
 ];

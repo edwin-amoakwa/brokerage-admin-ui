@@ -13,6 +13,10 @@
       <div class="card">
         <app-investor-kyc [investor]="investor" [showHeader]="true" />
       </div>
+      <div class="card">
+        <div class="card-title">ML/TF risk rating</div>
+        <app-aml-risk-panel [investorId]="investor.id" (changed)="risk = $event" />
+      </div>
     </div>
     <div class="col-lg-4">
       <div class="card">
@@ -42,6 +46,13 @@
           <p class="muted">Verifying marks the investor as verified (stamped with your name and today's date), sends them the
             verification-completed message by email, SMS and WhatsApp, and moves them to Account Creation.</p>
           <p class="muted">If something needs fixing, return the registration to the investor with what to correct.</p>
+          @if (riskBlocker) {
+            <div class="returned" role="status">
+              <div class="returned-head"><i class="pi pi-shield"></i> Risk rating not approved yet</div>
+              <p class="small">{{ riskBlocker }}</p>
+              <p class="small muted">The investor can be verified once the rating below is approved at the level it requires.</p>
+            </div>
+          }
         }
         <div class="form-actions">
           @if (investor.bioDataVerified) {
@@ -49,7 +60,7 @@
           } @else if (awaitingReview) {
             <p-button label="Return for Correction" icon="pi pi-undo" severity="danger" [outlined]="true" [disabled]="!canReturn"
                       [title]="canReturn ? '' : 'No email address or mobile number on file to tell the investor'" (onClick)="openReturn()" />
-            <p-button label="Verify for Account Creation" icon="pi pi-verified" [loading]="verifying" (onClick)="verify()" />
+            <p-button label="Verify for Account Creation" icon="pi pi-verified" [loading]="verifying" [disabled]="!!riskBlocker" (onClick)="verify()" />
           } @else {
             <p-button label="Back to queue" severity="secondary" [outlined]="true" icon="pi pi-list" (onClick)="close()" />
           }

@@ -8,6 +8,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { ApiService } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { AmlRiskPanelComponent } from '../shared/aml-risk-panel.component';
 import { InvestorKycComponent } from '../shared/investor-kyc.component';
 import { InvestorTableComponent } from '../shared/investor-table.component';
 import { ChannelPickerComponent, reachableChannels } from '../shared/channel-picker.component';
@@ -25,7 +26,7 @@ import { CORRECTION_PRESETS, MAX_MESSAGE, appendPreset } from '../shared/investo
 @Component({
   selector: 'app-verifications',
   imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, TextareaModule, PageHeaderComponent,
-    InvestorTableComponent, InvestorKycComponent, ChannelPickerComponent, InvestorMessagesComponent],
+    InvestorTableComponent, InvestorKycComponent, ChannelPickerComponent, InvestorMessagesComponent, AmlRiskPanelComponent],
   templateUrl: './verifications.component.html',
   styleUrl: './verifications.component.scss',
 })
@@ -42,6 +43,8 @@ export class VerificationsComponent implements OnInit {
 
   investor: any = null;
   verifying = false;
+  /** The investor's ML/TF risk rating, from the risk panel; verifying waits for its approval. */
+  risk: any = null;
 
   returning = false;
   sendingReturn = false;
@@ -58,12 +61,32 @@ export class VerificationsComponent implements OnInit {
   async open(row: any) {
     const response = await this.api.get(`investors/${row.id}`);
     if (response.success) {
+      this.risk = null;
       this.investor = response.data;
     }
   }
 
   close() {
     this.investor = null;
+    this.risk = null;
+  }
+
+  /** Why the investor cannot be verified yet, or '' when the risk rating is approved. */
+  get riskBlocker(): string {
+    const a = this.risk?.assessment;
+    if (!this.risk) {
+      return '';
+    }
+    if (!a) {
+      return 'The ML/TF risk rating has not been assessed yet.';
+    }
+    if (a.status === 'APPROVED') {
+      return '';
+    }
+    if (this.risk.blockers?.length) {
+      return this.risk.blockers[0];
+    }
+    return `The ${a.finalRatingName} risk rating is awaiting approval.`;
   }
 
   async verify() {

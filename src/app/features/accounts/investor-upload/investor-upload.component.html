@@ -7,6 +7,7 @@
     <div class="field">
       <label class="field-label">Excel workbook (.xls / .xlsx)</label>
       <input type="file" accept=".xls,.xlsx" (change)="pick($event)" />
+      <app-upload-template file="investor-upload-template.xlsx" />
     </div>
     <p-button label="Upload & Preview" icon="pi pi-upload" [loading]="previewing" [disabled]="!upload" (onClick)="runPreview()" />
     @if (preview) {

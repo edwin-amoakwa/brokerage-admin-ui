@@ -8,6 +8,7 @@
   </p>
   <div class="filter-bar">
     <input #fileInput type="file" accept=".xls,.xlsx" (change)="file = fileInput.files?.[0] || null; report = null" />
+    <app-upload-template file="countries-upload-template.xlsx" />
     <p-button label="Upload and save" icon="pi pi-upload" [disabled]="!file" [loading]="uploading" (onClick)="upload(fileInput)" />
   </div>
 

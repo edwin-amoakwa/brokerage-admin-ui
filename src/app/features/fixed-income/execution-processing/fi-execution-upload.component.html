@@ -7,6 +7,7 @@
     <div class="field">
       <label class="field-label">Excel file (.xls / .xlsx)</label>
       <input type="file" accept=".xls,.xlsx" (change)="pick($event)" />
+      <app-upload-template file="fixed-income-executions-upload-template.xlsx" />
     </div>
     <p-button label="Upload file" icon="pi pi-upload" [loading]="uploading" [disabled]="!file" (onClick)="upload()" />
   </div>

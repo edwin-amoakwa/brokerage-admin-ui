@@ -84,6 +84,12 @@ export const MENU: MenuGroup[] = [
         "permission": "accounts.risk-assessments"
       },
       {
+        "label": "AML Risk Ratings",
+        "route": "/accounts/aml-risk",
+        "icon": "pi pi-shield",
+        "permission": ["accounts.aml-risk", "accounts.aml-approve", "accounts.aml-senior-approve"]
+      },
+      {
         "label": "Account Utilities",
         "route": "/accounts/utilities",
         "icon": "pi pi-key",
@@ -166,6 +172,12 @@ export const MENU: MenuGroup[] = [
         "route": "/equities/share-transfers",
         "icon": "pi pi-arrows-h",
         "permission": ["equities.share-transfers", "equities.share-transfer-approve"]
+      },
+      {
+        "label": "IPOs & Rights Issues",
+        "route": "/equities/offers",
+        "icon": "pi pi-flag",
+        "permission": ["equities.offers", "equities.offer-approve"]
       },
       {
         "label": "Exchange Link",
@@ -424,6 +436,12 @@ export const MENU: MenuGroup[] = [
         "route": "/admin/risk-questions",
         "icon": "pi pi-question-circle",
         "permission": "admin.risk-questions"
+      },
+      {
+        "label": "AML Risk Settings",
+        "route": "/admin/aml-risk-settings",
+        "icon": "pi pi-sliders-h",
+        "permission": "admin.aml-risk-settings"
       },
       {
         "label": "Notifications",

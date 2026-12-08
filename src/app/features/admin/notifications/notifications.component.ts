@@ -57,6 +57,7 @@ export class NotificationsComponent implements OnInit {
     'Cash & funding': 'pi pi-wallet',
     'Orders & trading': 'pi pi-chart-line',
     'Share transfers': 'pi pi-arrows-h',
+    'IPOs and rights issues': 'pi pi-flag',
     'Case management': 'pi pi-briefcase',
   };
 

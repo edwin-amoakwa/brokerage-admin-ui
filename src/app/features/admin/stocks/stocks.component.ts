@@ -15,6 +15,7 @@ import { LookupService } from '../../../core/lookup.service';
 import { NotifyService } from '../../../core/notify.service';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
 import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-tiles.component';
+import { UploadTemplateComponent } from '../../../shared/upload-template/upload-template.component';
 
 /**
  * Stock register (JSF sysadmin/stocks.xhtml): summary tiles, searchable list,
@@ -24,7 +25,7 @@ import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-ti
  */
 @Component({
   selector: 'app-stocks',
-  imports: [FormsModule, DecimalPipe, ButtonModule, DialogModule, InputNumberModule, InputTextModule, ProgressBarModule, SelectModule, TableModule, TagModule, PageHeaderComponent, StatTilesComponent],
+  imports: [UploadTemplateComponent, FormsModule, DecimalPipe, ButtonModule, DialogModule, InputNumberModule, InputTextModule, ProgressBarModule, SelectModule, TableModule, TagModule, PageHeaderComponent, StatTilesComponent],
   templateUrl: './stocks.component.html',
   styleUrl: './stocks.component.scss',
 })

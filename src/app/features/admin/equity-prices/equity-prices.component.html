@@ -69,6 +69,7 @@
     <div class="col-md-6">
       <label class="field-label">Excel file<span class="req">*</span></label>
       <input #priceFile type="file" accept=".xls,.xlsx" class="w-full" (change)="setUploadFile(priceFile.files?.[0] || null)" />
+      <app-upload-template file="equity-prices-upload-template.xlsx" />
     </div>
     <div class="col-md-6">
       <small class="muted">

@@ -1,0 +1,62 @@
+<app-page-header title="AML Risk Settings" subtitle="Weights of the customer ML/TF risk sheet, and what each rating requires">
+  <p-button label="Save Settings" icon="pi pi-check" [loading]="saving" [disabled]="loading" (onClick)="save()" />
+</app-page-header>
+
+<div class="card">
+  <div class="card-title">Risk ratings</div>
+  <p class="muted">The total score falls in one band, which gives the rating. A PEP, a non-resident foreign national, a company controlled by
+    non-resident foreign nationals and a confirmed sanctions or adverse media match are rated High whatever the score.</p>
+  <div class="table-wrap">
+    <table class="settings">
+      <thead>
+        <tr>
+          <th>Rating</th><th>Score from</th><th>Score to</th><th>Senior management approves</th>
+          <th>Account approval level</th><th>Due diligence</th><th>KYC update (months)</th><th>Monitoring (months, 0 = continuous)</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of policies; track p.id) {
+          <tr>
+            <td><strong>{{ p.ratingName }}</strong></td>
+            <td><p-inputnumber [(ngModel)]="p.scoreFrom" [useGrouping]="false" [min]="0" [maxFractionDigits]="0" inputStyleClass="narrow" [ariaLabel]="p.ratingName + ' score from'" /></td>
+            <td><p-inputnumber [(ngModel)]="p.scoreTo" [useGrouping]="false" [min]="0" [maxFractionDigits]="0" inputStyleClass="narrow" [ariaLabel]="p.ratingName + ' score to'" /></td>
+            <td class="centre"><p-checkbox [(ngModel)]="p.seniorApproval" [binary]="true" [ariaLabel]="p.ratingName + ' needs senior management approval'" /></td>
+            <td><input pInputText [(ngModel)]="p.approvalLevel" class="w-full" [attr.aria-label]="p.ratingName + ' approval level'" /></td>
+            <td><input pInputText [(ngModel)]="p.dueDiligence" class="w-full" [attr.aria-label]="p.ratingName + ' due diligence'" /></td>
+            <td><p-inputnumber [(ngModel)]="p.kycUpdateMonths" [useGrouping]="false" [min]="1" [maxFractionDigits]="0" inputStyleClass="narrow" [ariaLabel]="p.ratingName + ' KYC update months'" /></td>
+            <td><p-inputnumber [(ngModel)]="p.monitoringMonths" [useGrouping]="false" [min]="0" [maxFractionDigits]="0" inputStyleClass="narrow" [ariaLabel]="p.ratingName + ' monitoring months'" /></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (groups.length) {
+    <p class="muted small range">With the weights below, a total score can be anything from {{ range.min }} to {{ range.max }}.</p>
+    @if (unreachable.length) {
+      <p class="warn small" role="status">No score can reach the {{ unreachable.join(' or ') }} band, so only a dominant risk factor or an officer gives that rating.</p>
+    }
+  }
+</div>
+
+<div class="card">
+  <div class="card-title">Risk sheet weights</div>
+  <p class="muted">Each risk variable scores the weight of the option that applies to the investor: 1 low, 2 medium, 3 high.
+    When an investor signs up for more than one product, the highest product weight counts.</p>
+  <div class="groups">
+    @for (g of groups; track g.name) {
+      <section class="group">
+        <h4>{{ g.name }}</h4>
+        @for (row of g.rows; track row.id) {
+          <div class="weight-row">
+            <input pInputText [(ngModel)]="row.description" class="w-full" [attr.aria-label]="g.name + ' option'" />
+            <p-inputnumber [(ngModel)]="row.weight" [useGrouping]="false" [min]="0" [max]="10" [maxFractionDigits]="0" inputStyleClass="narrow"
+                           [ariaLabel]="row.description + ' weight'" />
+          </div>
+        }
+      </section>
+    }
+  </div>
+  <div class="form-actions">
+    <p-button label="Save Settings" icon="pi pi-check" [loading]="saving" [disabled]="loading" (onClick)="save()" />
+  </div>
+</div>

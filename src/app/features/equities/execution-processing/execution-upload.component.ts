@@ -7,6 +7,7 @@ import { TabsModule } from 'primeng/tabs';
 import { ApiService, readFileAsUpload } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { UploadTemplateComponent } from '../../../shared/upload-template/upload-template.component';
 
 /**
  * Execution upload (JSF equities/execution_uploads.xhtml): an Excel file of
@@ -15,7 +16,7 @@ import { PageHeaderComponent } from '../../../shared/page-header/page-header.com
  */
 @Component({
   selector: 'app-execution-upload',
-  imports: [DatePipe, DecimalPipe, RouterLink, ButtonModule, TableModule, TabsModule, PageHeaderComponent],
+  imports: [UploadTemplateComponent, DatePipe, DecimalPipe, RouterLink, ButtonModule, TableModule, TabsModule, PageHeaderComponent],
   templateUrl: './execution-upload.component.html',
   styleUrl: './execution-upload.component.scss',
 })

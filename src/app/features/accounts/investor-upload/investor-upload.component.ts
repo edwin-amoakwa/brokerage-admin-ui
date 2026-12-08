@@ -6,6 +6,7 @@ import { ApiService, readFileAsUpload } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
 import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-tiles.component';
+import { UploadTemplateComponent } from '../../../shared/upload-template/upload-template.component';
 
 /**
  * Bulk import of investors and principal accounts from the
@@ -16,7 +17,7 @@ import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-ti
  */
 @Component({
   selector: 'app-investor-upload',
-  imports: [ButtonModule, TableModule, TagModule, PageHeaderComponent, StatTilesComponent],
+  imports: [UploadTemplateComponent, ButtonModule, TableModule, TagModule, PageHeaderComponent, StatTilesComponent],
   templateUrl: './investor-upload.component.html',
   styleUrl: './investor-upload.component.scss',
 })

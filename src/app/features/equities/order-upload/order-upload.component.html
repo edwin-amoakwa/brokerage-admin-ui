@@ -2,14 +2,16 @@
 
 <div class="card">
   <div class="table-toolbar">
-    <input type="file" accept=".xls,.xlsx" (change)="pick($event)" />
+    <input type="file" accept=".xls,.xlsx,.csv" (change)="pick($event)" />
+    <app-upload-template file="stock-orders-upload-template.xlsx" />
     <p-button label="Upload" icon="pi pi-upload" [disabled]="!upload" [loading]="busy" (onClick)="preview()" />
     <p-button label="Save" icon="pi pi-save" [disabled]="!importable || saved" [loading]="busy" (onClick)="save()" />
     <span class="muted">{{ rows.length }} row(s) · {{ importable }} to import · {{ errors }} with problems</span>
   </div>
   <p class="muted small">
-    Columns used: A order id, B value date, C investor id, D side (S sell / P buy), E stock id, G quantity, I price, K message,
-    L type (CANCEL / ORDER / TRADE), O created date. The first row is a header. ORDER rows are skipped.
+    The legacy stock_orders export (.xls, .xlsx or .csv). Columns are matched by header name: transno, trsdate, custno,
+    trans (P buy / S sell), stockno, qty, price, comment, transtype (ORDER / TRADE / EDIT / CANCEL) and buyno; adduser and
+    addate are optional. Each TRADE, EDIT or CANCEL row is linked to its ORDER by buyno.
   </p>
   <p-table [value]="rows" size="small" [paginator]="rows.length > 20" [rows]="20">
     <ng-template #header>

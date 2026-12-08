@@ -139,6 +139,7 @@
     <div class="col-md-4">
       <label class="field-label">Excel file<span class="req">*</span></label>
       <input #stockFile type="file" accept=".xls,.xlsx" class="w-full" (change)="setUploadFile(stockFile.files?.[0] || null)" />
+      <app-upload-template file="stocks-upload-template.xlsx" />
     </div>
     <div class="col-md-12">
       <small class="muted">

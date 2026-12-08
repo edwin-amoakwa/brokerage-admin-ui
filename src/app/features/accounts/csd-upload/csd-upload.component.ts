@@ -5,6 +5,7 @@ import { TagModule } from 'primeng/tag';
 import { ApiService, readFileAsUpload } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-tiles.component';
+import { UploadTemplateComponent } from '../../../shared/upload-template/upload-template.component';
 
 /**
  * Bulk import of CSD / depository numbers from the Account Creation
@@ -14,7 +15,7 @@ import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-ti
  */
 @Component({
   selector: 'app-csd-upload',
-  imports: [ButtonModule, TableModule, TagModule, StatTilesComponent],
+  imports: [UploadTemplateComponent, ButtonModule, TableModule, TagModule, StatTilesComponent],
   templateUrl: './csd-upload.component.html',
   styleUrl: './csd-upload.component.scss',
 })

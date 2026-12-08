@@ -231,6 +231,7 @@ export const FLAG_LABELS: Record<string, { label: string; tone: 'bad' | 'warn' |
   NO_BANK: { label: 'No bank', tone: 'warn' },
   NO_RISK_LEVEL: { label: 'No risk level', tone: 'warn' },
   LOGIN_DISABLED: { label: 'Login off', tone: 'grey' },
+  AML_HIGH: { label: 'High ML/TF risk', tone: 'bad' },
 };
 
 /** Investor status from the flags, as a key: VERIFIED | AWAITING_ACCOUNT | PENDING | INCOMPLETE. */

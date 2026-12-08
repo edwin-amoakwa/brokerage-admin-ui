@@ -1,0 +1,292 @@
+@if (loading) {
+  <p class="muted">Loading the risk rating...</p>
+} @else if (view) {
+  @let a = assessment;
+
+  <!-- RATING -->
+  <div class="rating-head">
+    <div class="rating-badge" [class]="'tone-' + tone(a?.finalRating)">
+      <span class="rating-name">{{ a?.finalRatingName || 'Not rated' }}</span>
+      <span class="rating-sub">ML/TF risk</span>
+    </div>
+    <div class="rating-facts">
+      @if (a) {
+        <div><strong>Score {{ a.totalScore }}</strong>
+          @if (a.scoredRatingName && a.scoredRating !== a.finalRating) { <span class="muted"> (scores as {{ a.scoredRatingName }})</span> }
+        </div>
+        <div class="status" [class]="'status-' + a.status">{{ a.statusName }}</div>
+        <div class="muted small">{{ a.triggerName }} · {{ a.assessedDate | date: 'd MMM yyyy, HH:mm' }} · {{ a.assessedBy }}</div>
+      } @else {
+        <div class="muted">This investor has not been assessed yet.</div>
+      }
+    </div>
+    @if (canWork) {
+      <p-button label="Re-assess" icon="pi pi-refresh" severity="secondary" [outlined]="true" size="small"
+                [loading]="busy === 'assess'" (onClick)="reassess()" />
+    }
+  </div>
+
+  @if (a?.escalated) {
+    <div class="banner banner-bad" role="alert">
+      <i class="pi pi-exclamation-triangle"></i>
+      Confirmed screening match: escalated to the AMLRO and rated High regardless of the score.
+    </div>
+  }
+  @if (a?.overrideReasons?.length) {
+    <div class="banner banner-warn">
+      <strong>Rated High because of a dominant risk factor:</strong>
+      <ul>@for (reason of a.overrideReasons; track reason) { <li>{{ reason }}</li> }</ul>
+    </div>
+  }
+  @if (a?.manualRating) {
+    <div class="banner banner-info">
+      <strong>Rating set by {{ a.manualBy || 'an officer' }}:</strong> {{ a.manualReason }}
+      @if (canApprove) {
+        <button type="button" class="link" [disabled]="busy === 'manual'" (click)="clearManual()">Return to the scored rating</button>
+      }
+    </div>
+  }
+  @if (view.blockers.length && a?.status !== 'APPROVED') {
+    <div class="banner banner-warn" role="status">
+      <strong>Before this rating can be approved:</strong>
+      <ul>@for (blocker of view.blockers; track blocker) { <li>{{ blocker }}</li> }</ul>
+    </div>
+  }
+
+  <!-- WHAT THE RATING REQUIRES -->
+  @if (view.policy; as p) {
+    <dl class="facts">
+      <div><dt>Account approval</dt><dd>{{ p.approvalLevel || '-' }}</dd></div>
+      <div><dt>Due diligence</dt><dd>{{ p.dueDiligence || '-' }}</dd></div>
+      <div><dt>KYC update</dt><dd>Every {{ months(p.kycUpdateMonths) }}</dd></div>
+      <div><dt>Account monitoring</dt><dd>{{ monitoringText(p) }}</dd></div>
+    </dl>
+  }
+
+  <!-- APPROVAL -->
+  @if (a && a.finalRating) {
+    <h4 class="section">Approval</h4>
+    <div class="approvals">
+      <div class="approval" [class.done]="a.complianceApprovedDate">
+        <i class="pi" [class.pi-check-circle]="a.complianceApprovedDate" [class.pi-clock]="!a.complianceApprovedDate"></i>
+        <div>
+          <div>Compliance officer</div>
+          <div class="muted small">
+            @if (a.complianceApprovedDate) { {{ a.complianceApprovedBy }} · {{ a.complianceApprovedDate | date: 'd MMM yyyy, HH:mm' }} }
+            @else { Awaiting approval }
+          </div>
+        </div>
+        @if (view.needsComplianceApproval && canApprove) {
+          <p-button label="Approve" icon="pi pi-check" size="small" [loading]="busy === 'compliance'" (onClick)="approve(false)" />
+        }
+      </div>
+      @if (view.policy?.seniorApproval) {
+        <div class="approval" [class.done]="a.seniorApprovedDate">
+          <i class="pi" [class.pi-check-circle]="a.seniorApprovedDate" [class.pi-clock]="!a.seniorApprovedDate"></i>
+          <div>
+            <div>Senior management (CEO)</div>
+            <div class="muted small">
+              @if (a.seniorApprovedDate) { {{ a.seniorApprovedBy }} · {{ a.seniorApprovedDate | date: 'd MMM yyyy, HH:mm' }} }
+              @else { Awaiting approval }
+            </div>
+          </div>
+          @if (view.needsSeniorApproval && canSeniorApprove) {
+            <p-button label="Approve" icon="pi pi-check" size="small" [loading]="busy === 'senior'" (onClick)="approve(true)" />
+          }
+        </div>
+      }
+    </div>
+    @if (canApprove && !manual) {
+      <button type="button" class="link" (click)="openManual()">Set the rating by hand</button>
+    }
+    @if (manual) {
+      <div class="sub-form">
+        <div class="row g-2">
+          <div class="col-md-4">
+            <label class="field-label">Rating<span class="req">*</span></label>
+            <p-select [(ngModel)]="manual.rating" [options]="ratings" optionLabel="itemName" optionValue="id" placeholder="Select" class="w-full" appendTo="body" />
+          </div>
+          <div class="col-md-8">
+            <label class="field-label">Reason<span class="req">*</span></label>
+            <textarea pTextarea [(ngModel)]="manual.reason" rows="2" class="w-full" placeholder="Why this rating differs from the scored one"></textarea>
+          </div>
+        </div>
+        <p class="muted small">A rating set by hand clears any approval already given, so it is approved afresh.</p>
+        <div class="form-actions">
+          <p-button label="Cancel" severity="secondary" [outlined]="true" size="small" (onClick)="manual = null" />
+          <p-button label="Set Rating" size="small" [loading]="busy === 'manual'" (onClick)="saveManual()" />
+        </div>
+      </div>
+    }
+  }
+
+  <!-- SCORE SHEET -->
+  @if (a) {
+    <h4 class="section">Risk sheet</h4>
+    <table class="sheet">
+      <thead><tr><th>Risk variable</th><th>Applies to this investor</th><th class="num">Weight</th></tr></thead>
+      <tbody>
+        @for (line of a.lines; track line.variable) {
+          <tr [class.missing]="line.missing">
+            <td>{{ line.variableName }}</td>
+            <td>{{ line.description }}</td>
+            <td class="num">{{ line.missing ? '-' : line.weight }}</td>
+          </tr>
+        }
+      </tbody>
+      <tfoot><tr><td colspan="2">Total score</td><td class="num">{{ a.totalScore }}</td></tr></tfoot>
+    </table>
+  }
+
+  <!-- INPUTS -->
+  @if (canWork) {
+    <h4 class="section">Risk inputs</h4>
+    <p class="muted small">Residential status, PEP status, countries and products come from the KYC details. Complete the rest here.</p>
+    <div class="row g-2">
+      <div class="col-md-6">
+        <label class="field-label">Occupation / business category</label>
+        <p-select [(ngModel)]="inputs.occupationCategory" [options]="occupationCategories" optionLabel="itemName" optionValue="id"
+                  placeholder="Select" [showClear]="true" class="w-full" appendTo="body" />
+        @if (view.inputs.occupation || view.inputs.natureOfBusiness) {
+          <div class="muted small">KYC form: {{ view.inputs.occupation }}{{ view.inputs.occupation && view.inputs.natureOfBusiness ? ' · ' : '' }}{{ view.inputs.natureOfBusiness }}</div>
+        }
+      </div>
+      @if (view.inputs.livesInGhana !== false) {
+        <div class="col-md-6">
+          <label class="field-label">Region of residence</label>
+          <p-select [(ngModel)]="inputs.residentialRegion" [options]="regions" optionLabel="itemName" optionValue="id"
+                    placeholder="Select" [showClear]="true" [filter]="true" class="w-full" appendTo="body" />
+        </div>
+      }
+      <div class="col-md-6">
+        <label class="field-label">Delivery channel</label>
+        <p-select [(ngModel)]="inputs.onboardingChannel" [options]="channels" optionLabel="itemName" optionValue="id"
+                  placeholder="Select" [showClear]="true" class="w-full" appendTo="body" />
+      </div>
+      <div class="col-md-6">
+        <label class="field-label">Mode of payment</label>
+        <p-select [(ngModel)]="inputs.expectedPaymentMode" [options]="paymentModes" optionLabel="itemName" optionValue="id"
+                  placeholder="Select" [showClear]="true" class="w-full" appendTo="body" />
+        <div class="muted small">A cash payment into an account in the last 12 months counts as Cash whatever is chosen here.</div>
+      </div>
+      @if (view.corporate) {
+        <div class="col-12 check-row">
+          <p-checkbox [(ngModel)]="inputs.controlledByNonResidentForeigner" [binary]="true" inputId="aml-controlled" />
+          <label for="aml-controlled">Controlled by non-resident foreign nationals (shareholders or directors)</label>
+        </div>
+      }
+    </div>
+    <div class="form-actions">
+      <p-button label="Save and Re-score" icon="pi pi-check" size="small" [loading]="busy === 'inputs'" (onClick)="saveInputs()" />
+    </div>
+  }
+
+  <!-- SCREENING -->
+  <h4 class="section">Sanctions and adverse media screening
+    @if (canWork && !screening) { <button type="button" class="link" (click)="openScreening()">Record a screening</button> }
+  </h4>
+  @if (screening) {
+    <div class="sub-form">
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="field-label">Screened for<span class="req">*</span></label>
+          <p-select [(ngModel)]="screening.screeningType" [options]="screeningTypes" optionLabel="itemName" optionValue="id" placeholder="Select" class="w-full" appendTo="body" />
+        </div>
+        <div class="col-md-4">
+          <label class="field-label">Result<span class="req">*</span></label>
+          <p-select [(ngModel)]="screening.result" [options]="screeningResults" optionLabel="itemName" optionValue="id" placeholder="Select" class="w-full" appendTo="body" />
+        </div>
+        <div class="col-md-4">
+          <label class="field-label">Date</label>
+          <input type="date" pInputText [(ngModel)]="screening.screeningDate" class="w-full" />
+        </div>
+        <div class="col-12">
+          <label class="field-label">Lists or sources checked</label>
+          <input pInputText [(ngModel)]="screening.source" class="w-full" maxlength="255" placeholder="e.g. UN and OFAC lists, news search" />
+        </div>
+        <div class="col-12">
+          <label class="field-label">Notes@if (screening.result && screening.result !== 'CLEAR') { <span class="req">*</span> }</label>
+          <textarea pTextarea [(ngModel)]="screening.notes" rows="2" class="w-full"></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <p-button label="Cancel" severity="secondary" [outlined]="true" size="small" (onClick)="screening = null" />
+        <p-button label="Record Screening" size="small" [loading]="busy === 'screening'" (onClick)="saveScreening()" />
+      </div>
+    </div>
+  }
+  @for (s of view.screenings; track s.id) {
+    <div class="log-row">
+      <span class="pill" [class]="'result-' + s.result">{{ s.resultName }}</span>
+      <div>
+        <div>{{ s.screeningTypeName }} · {{ s.screeningDate | date: 'd MMM yyyy' }}<span class="muted"> · {{ s.screenedBy }}</span></div>
+        @if (s.source) { <div class="muted small">{{ s.source }}</div> }
+        @if (s.notes) { <div class="small note">{{ s.notes }}</div> }
+      </div>
+    </div>
+  } @empty {
+    <p class="muted small">No screening has been recorded.</p>
+  }
+
+  <!-- REVIEWS -->
+  <h4 class="section">Ongoing review
+    @if (canWork && view.verified && !review) { <button type="button" class="link" (click)="openReview()">Record a monitoring review</button> }
+  </h4>
+  <dl class="facts">
+    <div><dt>KYC update due</dt>
+      <dd [class.due]="view.kycReviewDue">{{ view.nextKycReviewDate ? (view.nextKycReviewDate | date: 'd MMM yyyy') : '-' }}@if (view.kycReviewDue) { (due) }</dd></div>
+    <div><dt>Next monitoring review</dt>
+      <dd [class.due]="view.monitoringDue">
+        @if (view.nextMonitoringDate) { {{ view.nextMonitoringDate | date: 'd MMM yyyy' }}@if (view.monitoringDue) { (due) } }
+        @else { {{ view.policy && view.policy.monitoringMonths === 0 && a?.status === 'APPROVED' ? 'Continuous' : '-' }} }
+      </dd></div>
+    <div><dt>Last monitoring review</dt><dd>{{ view.lastMonitoringDate ? (view.lastMonitoringDate | date: 'd MMM yyyy') : '-' }}</dd></div>
+  </dl>
+  @if (review) {
+    <div class="sub-form">
+      <label class="field-label">What the review found<span class="req">*</span></label>
+      <textarea pTextarea [(ngModel)]="review.note" rows="3" class="w-full" placeholder="Transaction pattern, adverse media, changes in KYC data"></textarea>
+      <div class="check-row">
+        <p-checkbox [(ngModel)]="review.kycConfirmed" [binary]="true" inputId="aml-kyc-confirmed" />
+        <label for="aml-kyc-confirmed">KYC information confirmed up to date (restarts the KYC update interval)</label>
+      </div>
+      <p class="muted small">Recording a review re-scores the investor and sets the next review date.</p>
+      <div class="form-actions">
+        <p-button label="Cancel" severity="secondary" [outlined]="true" size="small" (onClick)="review = null" />
+        <p-button label="Record Review" size="small" [loading]="busy === 'review'" (onClick)="saveReview()" />
+      </div>
+    </div>
+  }
+  @for (r of view.reviews; track r.id) {
+    <div class="log-row">
+      <span class="pill">{{ r.ratingName || '-' }}</span>
+      <div>
+        <div>{{ r.reviewDate | date: 'd MMM yyyy' }}<span class="muted"> · {{ r.reviewedBy }}</span>@if (r.kycConfirmed) { <span class="muted"> · KYC confirmed</span> }</div>
+        <div class="small note">{{ r.note }}</div>
+      </div>
+    </div>
+  }
+
+  <!-- HISTORY -->
+  @if (view.history.length > 1) {
+    <h4 class="section">Rating history
+      <button type="button" class="link" (click)="showHistory = !showHistory">{{ showHistory ? 'Hide' : 'Show ' + view.history.length }}</button>
+    </h4>
+    @if (showHistory) {
+      <table class="sheet">
+        <thead><tr><th>Assessed</th><th>Reason</th><th class="num">Score</th><th>Rating</th><th>Status</th></tr></thead>
+        <tbody>
+          @for (h of view.history; track h.id) {
+            <tr>
+              <td>{{ h.assessedDate | date: 'd MMM yyyy, HH:mm' }}<div class="muted small">{{ h.assessedBy }}</div></td>
+              <td>{{ h.triggerName }}</td>
+              <td class="num">{{ h.totalScore }}</td>
+              <td>{{ h.finalRatingName || '-' }}</td>
+              <td>{{ h.statusName }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+}

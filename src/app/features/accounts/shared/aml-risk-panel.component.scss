@@ -1,0 +1,69 @@
+:host { display: block; }
+
+.rating-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.rating-badge {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 96px; padding: 10px 14px;
+  border-radius: 10px; border: 1px solid var(--app-border); background: #f4f6f5;
+  &.tone-low { background: #e8f4ee; border-color: #b9dcc9; color: var(--app-ok); }
+  &.tone-medium { background: #fdf3df; border-color: #f0d59b; color: var(--app-warn); }
+  &.tone-high { background: #fdecea; border-color: #f3b9b3; color: var(--app-bad); }
+}
+.rating-name { font-size: 20px; font-weight: 700; line-height: 1.1; }
+.rating-sub { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.rating-facts { flex: 1; min-width: 180px; }
+.status { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #eef0ef; margin: 2px 0;
+  &.status-APPROVED { background: #e8f4ee; color: var(--app-ok); }
+  &.status-PENDING_APPROVAL { background: #fdf3df; color: var(--app-warn); }
+  &.status-INCOMPLETE { background: #fdecea; color: var(--app-bad); }
+}
+
+.banner { border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; border: 1px solid var(--app-border);
+  ul { margin: 4px 0 0; padding-left: 18px; }
+  i { margin-right: 6px; }
+  &.banner-bad { background: #fdecea; border-color: #f3b9b3; color: var(--app-bad); font-weight: 600; }
+  &.banner-warn { background: #fdf6e9; border-color: #f3d6a4; }
+  &.banner-info { background: #f1f5fb; border-color: #c9d8ee; }
+}
+
+.section { font-size: 13px; font-weight: 700; margin: 18px 0 8px; padding-top: 12px; border-top: 1px solid var(--app-border);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.link { font: inherit; font-size: 12.5px; font-weight: 600; background: none; border: 0; padding: 0; color: #0b3c2b; cursor: pointer; text-decoration: underline;
+  &:disabled { opacity: 0.5; cursor: default; }
+  &:focus-visible { outline: 2px solid #0b3c2b; outline-offset: 2px; }
+}
+.banner .link { margin-left: 8px; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 16px; margin: 0;
+  dt { font-size: 11.5px; font-weight: 600; color: var(--app-muted); }
+  dd { margin: 0; font-size: 13px; }
+  .due { color: var(--app-bad); font-weight: 600; }
+}
+
+.approvals { display: grid; gap: 8px; margin-bottom: 8px; }
+.approval { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--app-border); border-radius: 8px;
+  > div { flex: 1; }
+  > i { color: var(--app-warn); }
+  &.done > i { color: var(--app-ok); }
+}
+
+.sheet { width: 100%; border-collapse: collapse; font-size: 13px;
+  th { text-align: left; font-size: 11.5px; color: var(--app-muted); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--app-border); }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--app-border); vertical-align: top; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.missing td { color: var(--app-bad); }
+  tfoot td { font-weight: 700; border-bottom: 0; }
+}
+
+.sub-form { border: 1px solid var(--app-border); border-radius: 8px; padding: 10px 12px; margin: 8px 0; background: #fafbfa; }
+.form-actions { margin-top: 10px; }
+.check-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+
+.log-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--app-border); font-size: 13px;
+  &:last-of-type { border-bottom: 0; }
+}
+.pill { flex: none; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #eef0ef; white-space: nowrap;
+  &.result-CLEAR { background: #e8f4ee; color: var(--app-ok); }
+  &.result-POSSIBLE_MATCH { background: #fdf3df; color: var(--app-warn); }
+  &.result-CONFIRMED_MATCH { background: #fdecea; color: var(--app-bad); }
+}
+.note { white-space: pre-wrap; overflow-wrap: anywhere; }

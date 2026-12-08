@@ -1,0 +1,55 @@
+@if (!selected) {
+  <app-page-header title="AML Risk Ratings" subtitle="Customer ML/TF risk: ratings to approve, complete and review" />
+  <app-stat-tiles [tiles]="tiles" [clickable]="true" (tileClick)="setView($event)" />
+  <div class="card">
+    <div class="table-toolbar">
+      <input pInputText [(ngModel)]="keyword" placeholder="Search name, code or email" (keyup.enter)="reload()" class="search-input" />
+      <p-button label="Search" icon="pi pi-search" severity="secondary" [outlined]="true" (onClick)="reload()" />
+      @if (view === 'NOT_ASSESSED' && canWork && total > 0) {
+        <p-button label="Assess These Investors" icon="pi pi-bolt" [loading]="assessing" (onClick)="assessUnassessed()" />
+      }
+      <span class="muted">Showing {{ rows.length }} of {{ total }} investors</span>
+    </div>
+    <p-table [value]="rows" [lazy]="true" (onLazyLoad)="load($event)" [paginator]="true" [rows]="20" [rowsPerPageOptions]="[10, 20, 50]"
+             [totalRecords]="total" [loading]="loading" size="small" dataKey="investorId" [first]="first">
+      <ng-template #header>
+        <tr>
+          <th>Investor</th>
+          <th>Risk rating</th>
+          <th class="num">Score</th>
+          <th>Status</th>
+          <th>KYC update due</th>
+          <th>Next monitoring</th>
+          <th class="actions-col"></th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td>
+            <div class="inv-name">{{ row.investorName }}</div>
+            <div class="muted small">{{ row.investorCode }} · {{ row.verified ? 'Verified' : 'Awaiting verification' }}</div>
+          </td>
+          <td>@if (row.ratingName) { <span class="rating" [class]="'tone-' + tone(row.rating)">{{ row.ratingName }}</span> } @else { <span class="muted">Not rated</span> }</td>
+          <td class="num">{{ row.status ? row.score : '-' }}</td>
+          <td>{{ row.statusName || 'Not assessed' }}</td>
+          <td [class.due]="row.kycReviewDue">{{ row.nextKycReviewDate ? (row.nextKycReviewDate | date: 'd MMM yyyy') : '-' }}</td>
+          <td [class.due]="row.monitoringDue">{{ row.nextMonitoringDate ? (row.nextMonitoringDate | date: 'd MMM yyyy') : (row.rating === 'HIGH' && row.status === 'APPROVED' ? 'Continuous' : '-') }}</td>
+          <td class="actions-col"><p-button label="Open" icon="pi pi-shield" size="small" [outlined]="true" (onClick)="open(row)" /></td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr><td colspan="7">No investors in this view.</td></tr>
+      </ng-template>
+    </p-table>
+  </div>
+} @else {
+  <app-page-header [title]="selected.investorName || 'Risk rating'" [subtitle]="'ML/TF risk rating ' + (selected.investorCode || '')">
+    @if (canOpenInvestor) {
+      <a class="profile-link" [routerLink]="['/accounts/investors', selected.investorId]">Investor profile</a>
+    }
+    <p-button label="Close" severity="secondary" [outlined]="true" icon="pi pi-arrow-left" (onClick)="close()" />
+  </app-page-header>
+  <div class="card panel-card">
+    <app-aml-risk-panel [investorId]="selected.investorId" (changed)="panelChanged($event)" />
+  </div>
+}

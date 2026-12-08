@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { BanksComponent } from './banks/banks.component';
+import { AmlRiskSettingsComponent } from './aml-risk-settings/aml-risk-settings.component';
 import { RiskLevelsComponent } from './risk-levels/risk-levels.component';
 import { CountriesComponent } from './countries/countries.component';
 import { RegistrarsComponent } from './registrars/registrars.component';
@@ -41,6 +42,7 @@ export const ADMIN_ROUTES: Routes = [
   { path: 'bank-accounts', component: BankAccountsComponent, data: { permission: 'admin.bank-accounts', title: 'Bank Accounts' } },
   { path: 'banks', component: BanksComponent, data: { permission: ['admin.banks', 'admin.bank-branches'], title: 'Banks' } },
   { path: 'bank-branches', redirectTo: 'banks?tab=branches' },
+  { path: 'aml-risk-settings', component: AmlRiskSettingsComponent, data: { permission: 'admin.aml-risk-settings', title: 'AML Risk Settings' } },
   { path: 'risk-questions', component: RiskQuestionsComponent, data: { permission: 'admin.risk-questions', title: 'Risk Assessment Questions' } },
   { path: 'notifications', component: NotificationsComponent, data: { permission: 'admin.notifications', title: 'Notifications' } },
 ];

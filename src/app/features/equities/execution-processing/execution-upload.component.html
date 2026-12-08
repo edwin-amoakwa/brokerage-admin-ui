@@ -5,6 +5,7 @@
 <div class="card">
   <div class="table-toolbar">
     <input type="file" accept=".xls,.xlsx" (change)="pick($event)" />
+    <app-upload-template file="equity-executions-upload-template.xlsx" />
     <p-button label="Upload file" icon="pi pi-upload" [disabled]="!upload" [loading]="busy" (onClick)="preview()" />
     <span class="muted">Columns: execution date, order number, quantity, price (first row is a header)</span>
   </div>

@@ -1,0 +1,62 @@
+@switch (view) {
+  @case ('list') {
+    <app-page-header title="IPOs & Rights Issues" subtitle="IPOs, additional public offers and rights issues: set up, run and settle each one, from opening to shares in client accounts">
+      <p-button label="Refresh" icon="pi pi-refresh" severity="secondary" [outlined]="true" (onClick)="refresh()" />
+      <p-button label="New offer" icon="pi pi-plus" (onClick)="newOffer()" />
+    </app-page-header>
+
+    <app-stat-tiles [tiles]="tiles" />
+
+    <div class="chips">
+      @for (c of chips; track c.id) {
+        <button type="button" class="chip" [class.active]="chip === c.id" (click)="pickChip(c.id)">{{ c.label }} <span class="count">{{ c.count || 0 }}</span></button>
+      }
+    </div>
+
+    <div class="card">
+      <div class="filter-bar">
+        <div class="field grow">
+          <label class="field-label" for="of-search">Search</label>
+          <input id="of-search" pInputText [(ngModel)]="filter.keyword" placeholder="Offer no, issuer or stock code" (keyup.enter)="load()" />
+        </div>
+        <div class="field">
+          <label class="field-label">Type</label>
+          <p-select [(ngModel)]="filter.type" [options]="offerTypes" optionLabel="itemName" optionValue="id" [showClear]="true" placeholder="All types"
+                    appendTo="body" (onChange)="load()" />
+        </div>
+        <p-button label="Search" icon="pi pi-search" (onClick)="load()" />
+      </div>
+
+      <p-table [value]="rows" dataKey="id" [paginator]="rows.length > 25" [rows]="25" [loading]="loading" size="small">
+        <ng-template #header>
+          <tr><th>Offer</th><th>Type</th><th class="text-right">Price</th><th>Offer window</th><th class="text-right">Our applications</th>
+            <th class="text-right">Amount (GHS)</th><th>Next step</th><th>Status</th><th class="actions-col"></th></tr>
+        </ng-template>
+        <ng-template #body let-r>
+          <tr class="clickable" (click)="open(r)">
+            <td><div class="strong">{{ r.name }}</div><div class="small muted">{{ r.offerNo }} · {{ r.stockCode }}@if (r.rightsStockCode) { · rights {{ r.rightsStockCode }} }</div></td>
+            <td>
+              <p-tag [value]="r.offerTypeLabel" [severity]="typeSeverity(r.offerType)" />
+              @if (r.offerType === 'RIGHTS' && r.ratioHeld) { <div class="small muted">{{ r.ratioNew }} for every {{ r.ratioHeld }} held</div> }
+            </td>
+            <td class="text-right">{{ r.offerPrice | number: '1.2-4' }}</td>
+            <td class="nowrap">{{ r.opensAt | date: 'd MMM' }} – {{ r.closesAt | date: 'd MMM yyyy' }}</td>
+            <td class="text-right">{{ r.applicationCount | number }}<div class="small muted">{{ r.sharesApplied | number }} shares</div></td>
+            <td class="text-right">{{ r.amountApplied | number: '1.2-2' }}</td>
+            <td><span [class.warn-text]="r.needsAction">{{ r.nextStep }}</span></td>
+            <td><p-tag [value]="r.phaseLabel" [severity]="phaseSeverity(r.phase)" /></td>
+            <td class="actions-col"><p-button label="Open" [text]="true" size="small" (onClick)="open(r)" /></td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage><tr><td colspan="9">No offers match.</td></tr></ng-template>
+      </p-table>
+      <p class="small muted note">Client money is held, not taken, while an offer is open. It leaves the cash account when we pay the receiving bank; refunds come back after allotment.</p>
+    </div>
+  }
+  @case ('form') {
+    <app-offer-form [offer]="editing" (saved)="show($event)" (cancelled)="view = editing ? 'detail' : 'list'" />
+  }
+  @case ('detail') {
+    <app-offer-detail [o]="o" (updated)="o = $event" (edit)="edit()" (back)="backToList()" />
+  }
+}

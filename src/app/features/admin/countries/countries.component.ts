@@ -7,6 +7,7 @@ import { LookupService } from '../../../core/lookup.service';
 import { NotifyService } from '../../../core/notify.service';
 import { CrudConfig, CrudPageComponent } from '../../../shared/crud-page/crud-page.component';
 import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-tiles.component';
+import { UploadTemplateComponent } from '../../../shared/upload-template/upload-template.component';
 
 /**
  * Countries and currencies (JSF sysadmin/country.xhtml), with the Excel
@@ -15,7 +16,7 @@ import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-ti
  */
 @Component({
   selector: 'app-countries',
-  imports: [ButtonModule, TableModule, TagModule, CrudPageComponent, StatTilesComponent],
+  imports: [UploadTemplateComponent, ButtonModule, TableModule, TagModule, CrudPageComponent, StatTilesComponent],
   templateUrl: './countries.component.html',
   styleUrl: './countries.component.scss',
 })
@@ -44,6 +45,7 @@ export class CountriesComponent {
       { field: 'phoneCode', header: 'Phone Code' },
       { field: 'currency', header: 'Currency' },
       { field: 'currencyCode', header: 'Currency Code' },
+      { field: 'sanctioned', header: 'Sanctioned', type: 'boolean' },
     ],
     fields: [
       { key: 'countryCode', label: 'Country code', type: 'text' },
@@ -51,6 +53,7 @@ export class CountriesComponent {
       { key: 'phoneCode', label: 'Phone code', type: 'text' },
       { key: 'currency', label: 'Currency', type: 'text' },
       { key: 'currencyCode', label: 'Currency code', type: 'text' },
+      { key: 'sanctioned', label: 'Sanctioned country (scores as high risk in the AML risk rating)', type: 'checkbox' },
     ],
   };
 

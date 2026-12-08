@@ -259,6 +259,13 @@
   }
 
   <!-- ACTIVITY -->
+  <!-- ML/TF RISK RATING -->
+  @if (tab === 'aml') {
+    <section class="panel">
+      <app-aml-risk-panel [investorId]="id" />
+    </section>
+  }
+
   @if (tab === 'activity') {
     <section class="panel">
       @for (e of data.activity; track $index) {

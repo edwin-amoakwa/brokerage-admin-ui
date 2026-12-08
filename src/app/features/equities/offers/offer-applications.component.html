@@ -1,0 +1,194 @@
+<div class="card">
+  <div class="filter-bar">
+    <div class="field grow">
+      <label class="field-label" for="of-app-k">Search applications</label>
+      <input id="of-app-k" pInputText [(ngModel)]="appFilter.keyword" placeholder="Application no, account, name or CSD no" (keyup.enter)="reloadApps()" />
+    </div>
+    <div class="field">
+      <label class="field-label">Status</label>
+      <p-select [(ngModel)]="appFilter.status" [options]="applicationStatuses" optionLabel="itemName" optionValue="id" [showClear]="true"
+                placeholder="All" appendTo="body" (onChange)="reloadApps()" />
+    </div>
+    <p-button label="Search" icon="pi pi-search" (onClick)="reloadApps()" />
+    @if (o.can?.apply) { <p-button label="Apply for a client" icon="pi pi-plus" (onClick)="openApply()" /> }
+  </div>
+
+  <p-table [value]="apps" dataKey="id" [lazy]="true" (onLazyLoad)="loadApps($event)" [paginator]="true" [rows]="25" [rowsPerPageOptions]="[10, 25, 50, 100]"
+           [first]="appsFirst" [totalRecords]="appsTotal" [loading]="appsLoading" size="small">
+    <ng-template #header>
+      <tr><th>Application</th><th>Client</th><th>CSD no.</th>
+        <th class="text-right">{{ isRights ? 'Rights taken up + extra' : 'Shares' }}</th><th class="text-right">Amount (GHS)</th>
+        @if (showResultColumns) { <th class="text-right">Allotted</th><th class="text-right">Refund (GHS)</th> }
+        <th>Channel</th><th>Status</th><th class="actions-col"></th></tr>
+    </ng-template>
+    <ng-template #body let-application>
+      <tr class="clickable" (click)="openApplication(application)">
+        <td><div class="mono">{{ application.applicationNo }}</div><div class="small muted">{{ application.submittedAt | date: 'dd/MM/yyyy HH:mm' }}</div></td>
+        <td><div class="strong">{{ application.accountName }}</div><div class="small muted">{{ application.accountCode }}</div></td>
+        <td>{{ application.csdNumber || '-' }}</td>
+        <td class="text-right">
+          @if (isRights) { {{ application.rightsTakenUp | number }}@if (application.extraShares) { + {{ application.extraShares | number }} } } @else { {{ application.shares | number }} }
+        </td>
+        <td class="text-right">{{ application.amount | number: '1.2-2' }}</td>
+        @if (showResultColumns) {
+          <td class="text-right">{{ application.sharesAllotted | number }}</td>
+          <td class="text-right">{{ application.refundAmount ? (application.refundAmount | number: '1.2-2') : '-' }}</td>
+        }
+        <td>{{ application.channel === 'APP' ? 'App' : 'Staff' }}@if (application.enteredBy && application.channel !== 'APP') { <div class="small muted">{{ application.enteredBy }}</div> }</td>
+        <td><p-tag [value]="application.statusLabel" [severity]="appSeverity(application.status)" />@if (application.rejectReason) { <div class="small muted">{{ application.rejectReason }}</div> }
+          @if (application.changeRequest; as request) {
+            <div class="request-tag"><p-tag [value]="request.type === 'CANCEL' ? 'Cancel requested' : 'Lower requested'" severity="warn" icon="pi pi-flag" /></div>
+            <div class="small muted">{{ request.statusLabel }}</div>
+          }
+        </td>
+        <td class="actions-col nowrap" (click)="$event.stopPropagation()">
+          @if (application.changeRequest) {
+            <p-button label="Decide" [text]="true" size="small" (onClick)="openApplication(application)" />
+          } @else if (application.canChange) {
+            <p-button label="Change" [text]="true" size="small" (onClick)="openChange(application)" />
+            <p-button label="Cancel" [text]="true" size="small" severity="danger" (onClick)="cancelApplication(application)" />
+          }
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage><tr><td [attr.colspan]="showResultColumns ? 10 : 8">No applications yet.</td></tr></ng-template>
+  </p-table>
+  <p class="small muted note">While the offer is open the amount is held on the client's cash, not taken. A cancellation, or a change to fewer shares, is a request until two staff approve it: one checks it (staff entering it count as the check), a second person with the approve permission approves it. Requests can be made until the client cut-off and must be decided before the remittance.</p>
+</div>
+
+<!-- apply / change for a client -->
+<p-dialog [header]="applyForm?.editing ? 'Change application ' + applyForm.editing.applicationNo : 'Apply for a client'" [visible]="!!applyForm"
+          (visibleChange)="!$event && (applyForm = null)" [modal]="true" [style]="{ width: '560px', maxWidth: '96vw' }" appendTo="body">
+  @if (applyForm; as f) {
+    <div class="field">
+      <label class="field-label">Client account</label>
+      <app-entity-picker kind="account" [value]="f.account" (selected)="pickApplyAccount($event)" buttonLabel="Find account" [disabled]="!!f.editing" />
+    </div>
+    @if (f.check; as c) {
+      <div class="check-box">
+        <div class="kv"><span>CSD number</span><strong [class.bad]="!c.csdNumber">{{ c.csdNumber || 'None: the registrar cannot match this account' }}</strong></div>
+        <div class="kv"><span>Available cash</span><strong>GHS {{ money(c.availableCash) }}</strong></div>
+        @if (isRights) { <div class="kv"><span>Rights held now</span><strong>{{ c.rightsHeld | number }}</strong></div> }
+        @if (c.existingApplication && !f.editing) {
+          <p class="small warn-text">This account already has application {{ c.existingApplication.applicationNo }} ({{ c.existingApplication.statusLabel }}).
+            @if (c.existingApplication.canChange) { Saving changes it. } @else { It can no longer be changed. }</p>
+        }
+      </div>
+    }
+    @if (f.account) {
+      @if (isRights) {
+        <div class="form-grid">
+          <div class="field"><label class="field-label" for="of-a-up">Rights taken up</label>
+            <p-inputNumber inputId="of-a-up" [(ngModel)]="f.rightsTakenUp" [min]="0" [max]="f.check?.rightsHeld ?? null" styleClass="w-full" /></div>
+          @if (o.extraAllowed) {
+            <div class="field"><label class="field-label" for="of-a-ex">Extra shares (multiples of {{ qty(o.multiples) }})</label>
+              <p-inputNumber inputId="of-a-ex" [(ngModel)]="f.extraShares" [min]="0" [step]="o.multiples || 1" [disabled]="extraBlocked" styleClass="w-full" /></div>
+          }
+        </div>
+        @if (o.extraAllowed && extraBlocked) { <p class="small muted">Extra shares are allowed only when all rights held are taken up.</p> }
+      } @else {
+        <div class="field"><label class="field-label" for="of-a-sh">Shares (min {{ qty(o.minShares) }}, multiples of {{ qty(o.multiples) }}@if (o.maxShares) {, max {{ qty(o.maxShares) }} })</label>
+          <p-inputNumber inputId="of-a-sh" [(ngModel)]="f.shares" [min]="0" [step]="o.multiples || 1" styleClass="w-full" /></div>
+      }
+      <div class="kv total"><span>Amount to hold</span><strong [class.bad]="f.check && applyAmount > f.check.availableCash + (f.editing?.amount || f.check.existingApplication?.amount || 0)">GHS {{ money(applyAmount) }}</strong></div>
+      @if (applyLowers) {
+        <p class="small warn-text">This lowers the application, so it is sent for approval: you count as the check, and a second person with the approve permission approves it. GHS {{ money(applyForm.editing.amount) }} stays held until then.</p>
+      }
+      <p class="small muted">The amount is held on the client's cash until the offer closes; nothing is taken yet.@if (o.applicationFee) { Includes the GHS {{ money(o.applicationFee) }} application fee. }</p>
+    }
+  }
+  <ng-template #footer>
+    <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="applyForm = null" />
+    <p-button [label]="applyLowers ? 'Send for approval' : applyForm?.editing ? 'Save change' : 'Submit application'" icon="pi pi-check" [loading]="busy.on" [disabled]="!applyForm?.account" (onClick)="saveApply()" />
+  </ng-template>
+</p-dialog>
+
+<!-- one application -->
+<p-dialog [header]="'Application ' + (appDetail?.applicationNo || '')" [visible]="!!appDetail" (visibleChange)="!$event && (appDetail = null)" [modal]="true"
+          [style]="{ width: '620px', maxWidth: '96vw' }" appendTo="body">
+  @if (appDetail; as application) {
+    <div class="kv"><span>Client</span><strong>{{ application.accountName }} · {{ application.accountCode }}</strong></div>
+    <div class="kv"><span>CSD number</span><span>{{ application.csdNumber || '-' }}</span></div>
+    <div class="kv"><span>Status</span><p-tag [value]="application.statusLabel" [severity]="appSeverity(application.status)" /></div>
+    @if (isRights) {
+      <div class="kv"><span>Rights taken up</span><span>{{ application.rightsTakenUp | number }}</span></div>
+      <div class="kv"><span>Extra shares</span><span>{{ application.extraShares | number }}</span></div>
+    } @else {
+      <div class="kv"><span>Shares</span><span>{{ application.shares | number }}</span></div>
+    }
+    <div class="kv"><span>Amount</span><span>GHS {{ money(application.amount) }}@if (application.fee) { (fee GHS {{ money(application.fee) }}) }</span></div>
+    @if (application.allotmentLoaded || application.resultKnown) {
+      <div class="kv"><span>Allotted</span><span>{{ application.sharesAllotted | number }}</span></div>
+      <div class="kv"><span>Refund</span><span>GHS {{ money(application.refundAmount) }}</span></div>
+    }
+    @if (application.rejectReason) { <div class="kv"><span>Reason</span><span>{{ application.rejectReason }}</span></div> }
+    <div class="kv"><span>Entered</span><span>{{ application.channel === 'APP' ? 'Client, in the app' : (application.enteredBy || 'Staff') }} · {{ application.submittedAt | date: 'dd/MM/yyyy HH:mm' }}</span></div>
+
+    @if (application.changeRequest; as request) {
+      <div class="request-box">
+        <div class="card-title sub"><i class="pi pi-flag"></i> {{ request.typeLabel }}</div>
+        <div class="kv"><span>Asked for</span><strong>{{ request.summary }}</strong></div>
+        <div class="kv"><span>Released if approved</span><strong>GHS {{ money(request.release) }}</strong></div>
+        @if (request.reason) { <div class="kv"><span>Reason given</span><span>{{ request.reason }}</span></div> }
+        <div class="kv"><span>Requested</span><span>{{ request.byStaff ? request.requestedBy + ' (staff)' : 'Client, in the app' }} · {{ request.requestedAt | date: 'dd/MM/yyyy HH:mm' }}</span></div>
+        <div class="kv"><span>Checked</span><span>{{ request.checkedBy ? request.checkedBy + ' · ' + (request.checkedAt | date: 'dd/MM/yyyy HH:mm') : 'Not yet' }}</span></div>
+        <div class="kv"><span>Stage</span><p-tag [value]="request.statusLabel" severity="warn" /></div>
+        <p class="small muted">The money stays held until a second person approves. Declining keeps the application as it is and tells the client why.</p>
+        @if (request.approveBlock) { <p class="small bad">{{ request.approveBlock }}</p> }
+            <div class="request-actions">
+          @if (request.canCheck) { <p-button label="Check: it is in order" icon="pi pi-check" severity="secondary" [loading]="busy.on" (onClick)="checkRequest(application)" /> }
+          @if (request.status === 'CHECKED') {
+            <p-button label="Approve and release cash" icon="pi pi-check-circle" [loading]="busy.on" [disabled]="!request.canApprove" (onClick)="approveRequest(application)" />
+          }
+          @if (request.canDecline) { <p-button label="Decline…" icon="pi pi-times" severity="danger" [outlined]="true" (onClick)="declineRequest(application)" /> }
+          @if (request.canWithdraw) { <p-button label="Withdraw request" icon="pi pi-undo" severity="secondary" [text]="true" (onClick)="withdrawRequest(application)" /> }
+        </div>
+      </div>
+    }
+
+    @if (application.steps?.length) {
+      <ol class="mini-steps">
+        @for (s of application.steps; track $index) {
+          <li [class.done]="s.done"><i [class]="s.done ? 'pi pi-check-circle' : 'pi pi-circle'"></i><div><div class="strong">{{ s.label }}</div>@if (s.sub) { <div class="small muted">{{ s.sub }}</div> }</div></li>
+        }
+      </ol>
+    }
+    <div class="card-title sub">History</div>
+    @for (h of application.history || []; track $index) {
+      <div class="event">
+        <span class="small muted when">{{ h.at | date: 'dd/MM/yyyy HH:mm' }}</span>
+        <div><div class="strong">{{ h.action }}</div><div class="small muted">{{ h.actor }}@if (h.note) { · {{ h.note }} }</div></div>
+      </div>
+    } @empty {
+      <p class="small muted">No history.</p>
+    }
+  }
+  <ng-template #footer>
+    @if (appDetail?.canChange) {
+      <p-button label="Ask to cancel…" severity="danger" [outlined]="true" (onClick)="cancelApplication(appDetail)" />
+      <p-button label="Change" icon="pi pi-pencil" severity="secondary" [outlined]="true" (onClick)="openChange(appDetail); appDetail = null" />
+    }
+    <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="appDetail = null" />
+  </ng-template>
+</p-dialog>
+
+<!-- reason for a staff cancel request, or for declining a request -->
+<p-dialog [header]="requestNote?.kind === 'cancel' ? 'Ask to cancel ' + (requestNote?.row?.applicationNo || '') : 'Decline the request on ' + (requestNote?.row?.applicationNo || '')"
+          [visible]="!!requestNote" (visibleChange)="!$event && (requestNote = null)" [modal]="true" [style]="{ width: '480px', maxWidth: '96vw' }" appendTo="body">
+  @if (requestNote; as prompt) {
+    @if (prompt.kind === 'cancel') {
+      <p class="small">{{ prompt.row.accountName }} · GHS {{ money(prompt.row.amount) }} held. You count as the check; a second person with the approve permission approves it, and only then is the cash released.</p>
+    } @else {
+      <p class="small">The application stays as it is: {{ prompt.row.changeRequest?.summary }}. The client sees your reason.</p>
+    }
+    <div class="field">
+      <label class="field-label" for="of-req-note">{{ prompt.kind === 'cancel' ? 'Reason the client gave (optional)' : 'Reason (the client sees this)' }}</label>
+      <textarea id="of-req-note" pTextarea [(ngModel)]="prompt.note" rows="3" class="w-full" maxlength="500"></textarea>
+    </div>
+  }
+  <ng-template #footer>
+    <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="requestNote = null" />
+    <p-button [label]="requestNote?.kind === 'cancel' ? 'Send for approval' : 'Decline request'" [severity]="requestNote?.kind === 'decline' ? 'danger' : undefined"
+              [loading]="busy.on" (onClick)="sendRequestNote()" />
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,164 @@
+<app-page-header [title]="offer ? 'Edit ' + (offer.offerNo || 'offer') : 'New offer'" subtitle="Fill it in from the prospectus. Clients see it only after a second person approves it.">
+  <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" (onClick)="cancelled.emit()" />
+</app-page-header>
+
+<div class="type-grid" role="group" aria-label="Offer type">
+  @for (t of offerTypes; track t.id) {
+    <button type="button" class="type-card" [class.active]="form.offerType === t.id" [attr.aria-pressed]="form.offerType === t.id" (click)="setType(t.id)">
+      <span class="type-title">{{ t.itemName }}</span>
+      <span class="small muted">{{ t.text }}</span>
+    </button>
+  }
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="card-title">1. The offer</div>
+      <div class="form-grid">
+        <div class="field">
+          <label class="field-label" for="of-issuer">Issuer</label>
+          <input id="of-issuer" pInputText [ngModel]="form.issuerName" (ngModelChange)="issuerChanged($event)" maxlength="150" class="w-full" />
+        </div>
+        @if (form.offerType === 'IPO') {
+          <div class="field">
+            <label class="field-label" for="of-code">New stock code (after listing)</label>
+            <input id="of-code" pInputText [(ngModel)]="form.newStockCode" maxlength="20" class="w-full" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="of-sname">New stock name</label>
+            <input id="of-sname" pInputText [(ngModel)]="form.newStockName" maxlength="150" class="w-full" />
+            <small class="muted">Filled in from the issuer; change it if the listed name is different.</small>
+          </div>
+        } @else {
+          <div class="field">
+            <label class="field-label">Listed stock</label>
+            <p-select [(ngModel)]="form.stockId" [options]="stocks" optionLabel="itemName" optionValue="id" [filter]="true" placeholder="Choose stock"
+                      appendTo="body" styleClass="w-full" />
+          </div>
+        }
+        <div class="field">
+          <label class="field-label" for="of-price">Offer price (GHS)</label>
+          <p-inputNumber inputId="of-price" [(ngModel)]="form.offerPrice" [min]="0" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="4" styleClass="w-full" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="of-shares">Shares on offer</label>
+          <p-inputNumber inputId="of-shares" [(ngModel)]="form.sharesOnOffer" [min]="0" [useGrouping]="true" styleClass="w-full" />
+        </div>
+      </div>
+      <p class="small muted note">
+        @if (form.offerType === 'IPO') {
+          The stock is created on approval, marked "not listed yet": it shows in holdings at the offer price, and sell orders on it are refused until the listing date.
+        } @else {
+          Pick the listed stock. @if (form.offerType === 'RIGHTS') { Rights are credited as a separate security (code ending in -R) that clients can take up or sell. }
+        }
+      </p>
+    </div>
+
+    @if (form.offerType === 'RIGHTS') {
+      <div class="card">
+        <div class="card-title">Rights terms</div>
+        <div class="form-grid">
+          <div class="field">
+            <label class="field-label">Ratio</label>
+            <div class="ratio">
+              <p-inputNumber [(ngModel)]="form.ratioNew" [min]="1" inputStyleClass="ratio-input" ariaLabel="New shares" />
+              <span>new for every</span>
+              <p-inputNumber [(ngModel)]="form.ratioHeld" [min]="1" inputStyleClass="ratio-input" ariaLabel="Shares held" />
+              <span>held</span>
+            </div>
+          </div>
+          <div class="field"><label class="field-label" for="of-ex">Ex-rights date</label><input id="of-ex" type="date" pInputText [(ngModel)]="form.exRightsDate" /></div>
+          <div class="field"><label class="field-label" for="of-q">Qualifying date</label><input id="of-q" type="date" pInputText [(ngModel)]="form.qualifyingDate" /></div>
+          <div class="field"><label class="field-label" for="of-rts">Rights trading starts</label><input id="of-rts" type="date" pInputText [(ngModel)]="form.rightsTradingStart" /></div>
+          <div class="field"><label class="field-label" for="of-rte">Rights trading ends</label><input id="of-rte" type="date" pInputText [(ngModel)]="form.rightsTradingEnd" /></div>
+        </div>
+        <div class="check-row">
+          <p-checkbox [(ngModel)]="form.extraAllowed" [binary]="true" inputId="of-extra" />
+          <label for="of-extra">Clients may ask for extra shares (only if they take up all their rights)</label>
+        </div>
+      </div>
+    }
+
+    <div class="card">
+      <div class="card-title">2. Application rules</div>
+      <div class="form-grid">
+        <div class="field"><label class="field-label" for="of-min">Minimum shares</label><p-inputNumber inputId="of-min" [(ngModel)]="form.minShares" [min]="0" styleClass="w-full" /></div>
+        <div class="field"><label class="field-label" for="of-mult">In multiples of</label><p-inputNumber inputId="of-mult" [(ngModel)]="form.multiples" [min]="1" styleClass="w-full" /></div>
+        <div class="field"><label class="field-label" for="of-max">Maximum per account (0 = no limit)</label><p-inputNumber inputId="of-max" [(ngModel)]="form.maxShares" [min]="0" styleClass="w-full" /></div>
+        <div class="field"><label class="field-label" for="of-fee">Application fee (GHS)</label>
+          <p-inputNumber inputId="of-fee" [(ngModel)]="form.applicationFee" [min]="0" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="2" styleClass="w-full" /></div>
+      </div>
+      <p class="small muted note">Minimum application: {{ (form.minShares || 0) | number }} shares = GHS {{ minAmount | number: '1.2-2' }}. One application per account; clients change it rather than applying twice.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">3. Offer window and timetable</div>
+      <div class="form-grid">
+        <div class="field"><label class="field-label" for="of-open">Opens</label><input id="of-open" type="datetime-local" pInputText [(ngModel)]="form.opensAt" /></div>
+        <div class="field"><label class="field-label" for="of-cut">Client cut-off (app and staff)</label><input id="of-cut" type="datetime-local" pInputText [(ngModel)]="form.cutoffAt" /></div>
+        <div class="field"><label class="field-label" for="of-close">Offer closes</label><input id="of-close" type="datetime-local" pInputText [(ngModel)]="form.closesAt" /></div>
+        <div class="field"><label class="field-label" for="of-allot">Allotment</label><input id="of-allot" type="date" pInputText [(ngModel)]="form.allotmentDate" /></div>
+        <div class="field"><label class="field-label" for="of-ref">Refunds by</label><input id="of-ref" type="date" pInputText [(ngModel)]="form.refundDate" /></div>
+        <div class="field"><label class="field-label" for="of-cred">Shares credited by</label><input id="of-cred" type="date" pInputText [(ngModel)]="form.creditDate" /></div>
+        <div class="field"><label class="field-label" for="of-list">Listing date</label><input id="of-list" type="date" pInputText [(ngModel)]="form.listingDate" /></div>
+      </div>
+      <p class="small muted note">Expected dates from the prospectus timetable; clients see them as "expected". The cut-off leaves time to reconcile and pay over before the offer closes.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">4. Receiving bank and money</div>
+      <div class="form-grid">
+        <div class="field"><label class="field-label" for="of-bank">Receiving bank</label><input id="of-bank" pInputText [(ngModel)]="form.receivingBank" maxlength="150" class="w-full" /></div>
+        <div class="field"><label class="field-label" for="of-acct">Offer account no.</label><input id="of-acct" pInputText [(ngModel)]="form.receivingAccount" maxlength="80" class="w-full" /></div>
+        <div class="field"><label class="field-label" for="of-lead">Lead manager</label><input id="of-lead" pInputText [(ngModel)]="form.leadManager" maxlength="150" class="w-full" /></div>
+        <div class="field"><label class="field-label" for="of-reg">Registrar</label><input id="of-reg" pInputText [(ngModel)]="form.registrarName" maxlength="150" class="w-full" /></div>
+        <div class="field"><label class="field-label" for="of-comm">Our selling commission (%, internal)</label>
+          <p-inputNumber inputId="of-comm" [(ngModel)]="form.commissionRate" [min]="0" [max]="100" mode="decimal" [maxFractionDigits]="3" suffix="%" styleClass="w-full" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">5. What clients see</div>
+      <div class="field">
+        <label class="field-label" for="of-sum">Summary (one or two lines, shown on the app card)</label>
+        <input id="of-sum" pInputText [(ngModel)]="form.summary" maxlength="300" class="w-full" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="of-about">About the company and use of proceeds</label>
+        <textarea id="of-about" pTextarea [(ngModel)]="form.about" rows="5" class="w-full" placeholder="From the prospectus: business, history, financial highlights, how the money will be used"></textarea>
+      </div>
+      <div class="field">
+        <label class="field-label" for="of-risks">Key risks</label>
+        <textarea id="of-risks" pTextarea [(ngModel)]="form.risks" rows="4" class="w-full" placeholder="From the prospectus risk section, in plain words"></textarea>
+      </div>
+      <div class="field">
+        <label class="field-label" for="of-pros">Prospectus link</label>
+        <input id="of-pros" pInputText [(ngModel)]="form.prospectusUrl" maxlength="500" class="w-full" placeholder="https://" />
+      </div>
+      <div class="check-row">
+        <p-checkbox [(ngModel)]="form.notifyClients" [binary]="true" inputId="of-notify" />
+        <label for="of-notify">Tell clients when it opens, and remind them before the cut-off</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card summary sticky">
+      <div class="card-title">Before it goes live</div>
+      @for (c of checks; track c.text) {
+        <div class="check-line" [class.ok]="c.ok" [class.warn-text]="!c.ok"><i [class]="c.ok ? 'pi pi-check' : 'pi pi-exclamation-circle'"></i> {{ c.text }}</div>
+      }
+      <div class="preview">
+        <div class="small muted">How the card looks in the app</div>
+        <div class="strong">{{ form.issuerName || 'Issuer' }}</div>
+        <div class="small">{{ form.offerType === 'IPO' ? 'IPO' : form.offerType === 'RIGHTS' ? 'Rights issue' : 'Additional offer' }} · GHS {{ (form.offerPrice || 0) | number: '1.2-4' }} a share · from GHS {{ minAmount | number: '1.2-2' }}</div>
+        @if (form.summary) { <div class="small muted">{{ form.summary }}</div> }
+        <div class="small">Opens {{ form.opensAt ? (form.opensAt | date: 'd MMM, HH:mm') : '-' }}</div>
+      </div>
+      <p-button label="Submit for approval" icon="pi pi-send" styleClass="w-full" [loading]="saving" (onClick)="save(true)" />
+      <p-button label="Save draft" icon="pi pi-save" severity="secondary" [outlined]="true" styleClass="w-full" [disabled]="saving" (onClick)="save(false)" />
+      <p class="small muted">A second person approves it; it then opens on its own at the opening time.</p>
+    </div>
+  </div>
+</div>

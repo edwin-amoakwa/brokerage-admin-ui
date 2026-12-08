@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { AccountCreationComponent } from './account-creation/account-creation.component';
 import { AccountsComponent } from './accounts/accounts.component';
+import { AmlRiskComponent } from './aml-risk/aml-risk.component';
 import { AccountDashboardComponent } from './dashboard/account-dashboard.component';
 import { IncompleteRegistrationsComponent } from './incomplete-registrations/incomplete-registrations.component';
 import { InvestorFormComponent } from './investors/investor-form.component';
@@ -25,5 +26,6 @@ export const ACCOUNTS_ROUTES: Routes = [
   { path: 'accounts', component: AccountsComponent, data: { permission: 'accounts.accounts', title: 'Accounts' } },
   { path: 'portfolio', component: PortfolioComponent, data: { permission: 'accounts.portfolio', title: 'Account Portfolio' } },
   { path: 'risk-assessments', component: RiskAssessmentsComponent, data: { permission: 'accounts.risk-assessments', title: 'Investor Risk Assessment' } },
+  { path: 'aml-risk', component: AmlRiskComponent, data: { permission: ['accounts.aml-risk', 'accounts.aml-approve', 'accounts.aml-senior-approve'], title: 'AML Risk Ratings' } },
   { path: 'utilities', component: UtilitiesComponent, data: { permission: 'accounts.utilities', title: 'Account Utilities' } },
 ];

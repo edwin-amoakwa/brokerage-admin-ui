@@ -1,0 +1,12 @@
+.table-wrap { overflow-x: auto; }
+.settings { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 900px;
+  th { text-align: left; font-size: 11.5px; color: var(--app-muted); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--app-border); }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--app-border); vertical-align: middle; }
+  .centre { text-align: center; }
+}
+:host ::ng-deep .narrow { width: 72px; }
+.range { margin: 10px 0 0; }
+.warn { color: var(--app-warn); font-weight: 600; margin: 4px 0 0; }
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px 24px; }
+.group h4 { font-size: 13px; font-weight: 700; margin: 0 0 6px; }
+.weight-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }

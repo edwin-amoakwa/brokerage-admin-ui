@@ -1,0 +1,114 @@
+<div class="row g-3">
+  <div class="col-xl-7">
+    @if (o.can?.loadAllotment) {
+      <div class="card">
+        <div class="card-title">Upload the registrar's allotment</div>
+        <div class="field">
+          <label class="field-label" for="of-basis">Basis of allotment (from the registrar)</label>
+          <textarea id="of-basis" pTextarea [(ngModel)]="allotBasis" rows="2" class="w-full" maxlength="1000"
+                    placeholder="For example: first 1,000 shares in full; 38% of shares above 1,000, rounded down to the nearest 100"></textarea>
+        </div>
+        <div class="upload">
+          <input #allotInput type="file" accept=".xls,.xlsx" (change)="pickAllotFile($event)" aria-label="Allotment file" />
+          <app-upload-template file="offer-allotment-upload-template.xlsx" />
+          <p-button label="Upload" icon="pi pi-upload" [disabled]="!allotFile || busy.on" [loading]="busy.on" (onClick)="uploadAllotment(allotInput)" />
+        </div>
+        <p class="small muted note">Columns: application no. (or account code or CSD no.), shares allotted, and a reason for any rejection. Nothing changes for clients until the allotment is approved.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Or work it out from the basis</div>
+        <div class="form-grid">
+          @if (!isRights) {
+            <div class="field"><label class="field-label" for="of-full">Allot in full up to (shares)</label>
+              <p-inputNumber inputId="of-full" [(ngModel)]="compute.fullUpTo" [min]="0" styleClass="w-full" /></div>
+          }
+          <div class="field"><label class="field-label" for="of-pct">{{ isRights ? 'Percent of extra shares allotted' : 'Then percent of the rest' }}</label>
+            <p-inputNumber inputId="of-pct" [(ngModel)]="compute.percent" [min]="0" [max]="100" mode="decimal" [maxFractionDigits]="2" suffix="%" styleClass="w-full" /></div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="of-cbasis">Basis wording (optional)</label>
+          <input id="of-cbasis" pInputText [(ngModel)]="compute.basis" maxlength="1000" class="w-full" placeholder="Left blank, it is written from the numbers" />
+        </div>
+        <p-button label="Work out allotment" icon="pi pi-calculator" severity="secondary" [outlined]="true" [loading]="busy.on" (onClick)="computeAllotment()" />
+        <p class="small muted note">
+          {{ isRights ? 'Rights taken up are always allotted in full; this sets how much of the extra shares each client gets.' : 'Each application gets shares in full up to the first number, then the percent of the rest, rounded down to the multiples.' }}
+        </p>
+      </div>
+    }
+
+    @if (o.reconciliation; as r) {
+      <div class="card">
+        <div class="card-title">Reconciliation</div>
+        @if (r.basis) { <p class="small"><strong>Basis:</strong> {{ r.basis }}</p> }
+        <div class="kv-grid">
+          @if (loaded; as file) { <div class="kv"><span>Rows matched</span><strong>{{ file.matched | number }}</strong></div> }
+          <div class="kv"><span>Shares applied for</span><strong>{{ r.sharesApplied | number }}</strong></div>
+          <div class="kv"><span>Shares allotted</span><strong>{{ r.sharesAllotted | number }}</strong></div>
+          <div class="kv"><span>Allotted value</span><strong>GHS {{ money(r.sharesAllotted * o.offerPrice) }}</strong></div>
+          <div class="kv"><span>Refunds due</span><strong>GHS {{ money(r.refundTotal) }}</strong></div>
+          <div class="kv"><span>Paid to receiving bank</span><strong>GHS {{ money(r.remitted) }}</strong></div>
+          <div class="kv"><span>Allotted in full</span><strong>{{ r.allottedInFull | number }}</strong></div>
+          <div class="kv"><span>Allotted in part</span><strong>{{ r.allottedInPart | number }}</strong></div>
+          <div class="kv"><span>Not allotted</span><strong>{{ r.notAllotted | number }}</strong></div>
+        </div>
+        @if (r.missing?.length) {
+          <div class="status-note">
+            <i class="pi pi-exclamation-triangle"></i>
+            <div><strong>{{ r.missing.length }} paid applications are not in the file</strong>
+              <div class="small">{{ r.missing.join(', ') }}</div>
+              <div class="small">The allotment cannot be approved until every paid application is in it: load a complete file, or work it out from the basis.</div></div>
+          </div>
+        }
+        @if (loaded?.problems?.length) {
+          <div class="card-title sub">Problems in the file</div>
+          <p-table [value]="loaded.problems" size="small" [paginator]="loaded.problems.length > 10" [rows]="10">
+            <ng-template #header><tr><th>Line</th><th>Reference</th><th>Problem</th></tr></ng-template>
+            <ng-template #body let-p><tr><td>{{ p.line }}</td><td class="mono">{{ p.reference || '-' }}</td><td>{{ p.issue }}</td></tr></ng-template>
+          </p-table>
+        }
+        <p class="small muted note">See what each client gets in the Applications tab (Allotted and Refund columns).</p>
+      </div>
+    }
+  </div>
+
+  <div class="col-xl-5">
+    @if (o.status === 'ALLOTMENT_UPLOADED') {
+      <div class="card action-card">
+        <div class="card-title">Approve the allotment</div>
+        <p class="small">Approving tells every applicant their result and pays @if (o.reconciliation; as recon) { GHS {{ money(recon.refundTotal) }} of } refunds into their cash accounts.</p>
+        <p class="small muted">Loaded by {{ o.allotmentBy || '-' }}, {{ dt(o.allotmentAt, true) }}</p>
+        <p-button label="Approve and pay refunds" icon="pi pi-check" styleClass="w-full" [loading]="busy.on" [disabled]="!o.can?.approveAllotment" (onClick)="approveAllotment()" />
+        @if (o.blocks?.approveAllotment; as why) { <p class="small bad">{{ why }}</p> }
+      </div>
+    }
+    @if (o.status === 'ALLOTTED') {
+      <div class="card action-card">
+        <div class="card-title">Credit the shares</div>
+        <p class="small">When the CSD confirms the allotted shares are on clients' CSD accounts, credit them here. Each allotted application becomes a holding at the offer price (GHS {{ money(o.offerPrice) }}), with no fees, and the client is told.</p>
+        @if (o.reconciliation; as recon) {
+          <div class="kv"><span>Shares to credit</span><strong>{{ recon.sharesAllotted | number }}</strong></div>
+          <div class="kv"><span>Refunds paid</span><strong>GHS {{ money(recon.refundTotal) }}</strong></div>
+        }
+        <p-button [label]="'Credit ' + qty(o.reconciliation?.sharesAllotted) + ' shares'" icon="pi pi-check" styleClass="w-full" [disabled]="!o.can?.creditShares" (onClick)="credit.emit()" />
+        @if (o.blocks?.creditShares; as why) { <p class="small bad">{{ why }}</p> }
+      </div>
+    }
+    @if (o.status === 'COMPLETED') {
+      <div class="card action-card done">
+        <div class="card-title">Shares credited</div>
+        <p class="small">Credited {{ dt(o.creditedAt, true) }} by {{ o.creditedBy || '-' }}, CSD reference {{ o.csdReference || '-' }}.
+          @if (o.listingDate) { Listing date {{ dt(o.listingDate, false) }}. }</p>
+      </div>
+    }
+    <div class="card">
+      <div class="card-title">Settlement details</div>
+      <div class="kv"><span>Remittance reference</span><span>{{ o.remittanceRef || '-' }}</span></div>
+      <div class="kv"><span>Date paid</span><span>{{ dt(o.remittanceDate, false) }}</span></div>
+      <div class="kv"><span>Paid over by</span><span>{{ o.remittedBy || '-' }}</span></div>
+      <div class="kv"><span>Amount paid over</span><span>GHS {{ money(o.remittedAmount) }}</span></div>
+      <div class="kv"><span>Allotment loaded by</span><span>{{ o.allotmentBy || '-' }}</span></div>
+      <div class="kv"><span>Allotment approved by</span><span>{{ o.allotmentApprovedBy || '-' }}</span></div>
+    </div>
+  </div>
+</div>

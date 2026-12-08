@@ -5,6 +5,7 @@ import { TableModule } from 'primeng/table';
 import { ApiService, readFileAsUpload } from '../../../core/api.service';
 import { NotifyService } from '../../../core/notify.service';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { UploadTemplateComponent } from '../../../shared/upload-template/upload-template.component';
 
 /**
  * Stock order upload (JSF equities/stock-order-upload.xhtml): imports orders
@@ -15,7 +16,7 @@ import { PageHeaderComponent } from '../../../shared/page-header/page-header.com
  */
 @Component({
   selector: 'app-order-upload',
-  imports: [DatePipe, DecimalPipe, ButtonModule, TableModule, PageHeaderComponent],
+  imports: [UploadTemplateComponent, DatePipe, DecimalPipe, ButtonModule, TableModule, PageHeaderComponent],
   templateUrl: './order-upload.component.html',
   styleUrl: './order-upload.component.scss',
 })

@@ -14,6 +14,7 @@ import { LookupService } from '../../../core/lookup.service';
 import { NotifyService } from '../../../core/notify.service';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
 import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-tiles.component';
+import { UploadTemplateComponent } from '../../../shared/upload-template/upload-template.component';
 
 /**
  * Equity market prices (JSF sysadmin/equity-market-price.xhtml): filtered
@@ -23,7 +24,7 @@ import { StatTile, StatTilesComponent } from '../../../shared/stat-tiles/stat-ti
  */
 @Component({
   selector: 'app-equity-prices',
-  imports: [FormsModule, DatePipe, DecimalPipe, ButtonModule, DialogModule, InputNumberModule, InputTextModule, SelectModule, TableModule, TagModule, PageHeaderComponent, StatTilesComponent],
+  imports: [UploadTemplateComponent, FormsModule, DatePipe, DecimalPipe, ButtonModule, DialogModule, InputNumberModule, InputTextModule, SelectModule, TableModule, TagModule, PageHeaderComponent, StatTilesComponent],
   templateUrl: './equity-prices.component.html',
   styleUrl: './equity-prices.component.scss',
 })

@@ -1,0 +1,158 @@
+<app-page-header [title]="o.name" [subtitle]="o.offerNo + ' · ' + o.offerTypeLabel + ' · GHS ' + money(o.offerPrice) + ' a share · min ' + qty(o.minShares) + ', multiples of ' + qty(o.multiples) + ' · ' + qty(o.sharesOnOffer) + ' shares on offer' + (o.receivingBank ? ' · receiving bank ' + o.receivingBank : '')">
+  <p-tag [value]="o.phaseLabel" [severity]="phaseSeverity(o.phase)" />
+  @if (o.can?.edit) { <p-button label="Edit" icon="pi pi-pencil" severity="secondary" [outlined]="true" (onClick)="edit.emit()" /> }
+  <p-button label="Back to offers" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" (onClick)="back.emit()" />
+</app-page-header>
+
+@if (o.steps?.length) {
+  <ol class="steps card" aria-label="Progress">
+    @for (s of o.steps; track s.label; let i = $index) {
+      <li [class]="'step ' + s.state">
+        <span class="dot">@if (s.state === 'done') { <i class="pi pi-check"></i> } @else { {{ i + 1 }} }</span>
+        <div><div class="step-label">{{ s.label }}</div><div class="small muted">{{ s.sub }}</div></div>
+      </li>
+    }
+  </ol>
+}
+@if (o.statusNote && (o.status === 'DRAFT' || o.status === 'WITHDRAWN')) {
+  <div class="status-note" [class.rejected]="o.status === 'WITHDRAWN'">
+    <i class="pi pi-exclamation-triangle"></i>
+    <div><strong>{{ o.status === 'WITHDRAWN' ? 'Withdrawn' : 'Returned for changes' }}</strong><div>{{ o.statusNote }}</div></div>
+  </div>
+}
+
+<app-stat-tiles [tiles]="tiles" />
+
+<!-- what to do now -->
+<div class="card action-card">
+  <div class="action-row">
+    <div class="grow">
+      <div class="card-title">{{ o.nextStep }}</div>
+      @if (o.phase === 'OPEN') {
+        <p class="small">Client cut-off {{ dt(o.cutoffAt, true) }}. At cut-off the apps stop taking applications and changes on their own; the offer closes {{ dt(o.closesAt, true) }}.</p>
+      } @else if (o.phase === 'CLOSED') {
+        <p class="small">Pay the held cash to the receiving bank after the offer closes ({{ dt(o.closesAt, true) }}). Recording it takes each held amount from the client's cash and marks the applications paid.</p>
+      } @else if (o.phase === 'SETUP') {
+        <p class="small">Load the entitlements in the Rights tab, then a second person credits the rights. The offer opens to clients after that.</p>
+      } @else if (o.status === 'PENDING_APPROVAL') {
+        <p class="small">Set up by {{ o.makerName || '-' }}. Check it against the prospectus, then approve or return it with a note.</p>
+      }
+      @if (o.blocks?.approve; as why) { <p class="small bad">{{ why }}</p> }
+      @if (o.blocks?.remit; as why) { <p class="small bad">{{ why }}</p> }
+      @if (o.changeRequests) {
+        <p class="small warn-text request-banner"><i class="pi pi-flag"></i>
+          {{ o.changeRequests }} cancel or lower request{{ o.changeRequests === 1 ? '' : 's' }} waiting for two staff.
+          <p-button label="Show requests" [link]="true" size="small" (onClick)="showRequests()" /></p>
+      }
+    </div>
+    <div class="action-buttons">
+      @if (o.can?.submit) { <p-button label="Submit for approval" icon="pi pi-send" [loading]="busy.on" (onClick)="submitOffer()" /> }
+      @if (o.status === 'PENDING_APPROVAL') {
+        <p-button label="Approve" icon="pi pi-check" [loading]="busy.on" [disabled]="!o.can?.approve" (onClick)="approveOffer()" />
+      }
+      @if (o.can?.returnToDraft) { <p-button label="Return with a note" icon="pi pi-undo" severity="secondary" [outlined]="true" (onClick)="openAction('return')" /> }
+      @if (o.can?.remit) { <p-button label="Record remittance" icon="pi pi-money-bill" [loading]="busy.on" (onClick)="openAction('remit')" /> }
+      @if (o.can?.extend) { <p-button label="Extend…" icon="pi pi-calendar-plus" severity="secondary" [outlined]="true" (onClick)="openAction('extend')" /> }
+      @if (o.can?.closeNow) { <p-button label="Close now" icon="pi pi-lock" severity="secondary" [outlined]="true" [loading]="busy.on" (onClick)="closeNow()" /> }
+      @if (o.status !== 'DRAFT' && o.status !== 'PENDING_APPROVAL') {
+        <p-button label="Export schedule (CSV)" icon="pi pi-download" severity="secondary" [outlined]="true" (onClick)="exportSchedule()" />
+      }
+      @if (o.can?.withdraw || o.blocks?.withdraw) {
+        <p-button label="Withdraw…" icon="pi pi-times" severity="danger" [outlined]="true" [disabled]="!o.can?.withdraw"
+                  [pTooltip]="o.blocks?.withdraw || ''" (onClick)="openAction('withdraw')" />
+      }
+    </div>
+  </div>
+</div>
+
+<p-tabs [value]="tab" (valueChange)="selectTab($event)">
+  <p-tablist>
+    @for (t of tabs; track t.id) {
+      <p-tab [value]="t.id"><i [class]="t.icon"></i> {{ t.label }}</p-tab>
+    }
+  </p-tablist>
+</p-tabs>
+<div class="tab-body">
+  @switch (tab) {
+    @case ('applications') {
+      <app-offer-applications [o]="o" [busy]="busy" [appFilter]="appFilter" (updated)="updated.emit($event)" />
+    }
+    @case ('allotment') {
+      <app-offer-allotment [o]="o" [busy]="busy" (updated)="updated.emit($event)" (credit)="openAction('credit')" />
+    }
+    @case ('rights') {
+      <app-offer-rights [o]="o" [busy]="busy" (updated)="updated.emit($event)" />
+    }
+    @case ('history') {
+        <div class="row g-3">
+          <div class="col-xl-8">
+            <div class="card">
+              <div class="card-title">History</div>
+              @for (h of o.history; track $index) {
+                <div class="event">
+                  <span class="small muted when">{{ h.at | date: 'dd/MM/yyyy HH:mm' }}</span>
+                  <div><div class="strong">{{ h.action }}</div><div class="small muted">{{ h.actor }}@if (h.note) { · {{ h.note }} }</div></div>
+                </div>
+              } @empty {
+                <p class="small muted">Nothing yet.</p>
+              }
+            </div>
+          </div>
+          <div class="col-xl-4">
+            <div class="card">
+              <div class="card-title">Details</div>
+              <div class="kv"><span>Issuer</span><span>{{ o.issuerName || '-' }}</span></div>
+              <div class="kv"><span>Stock</span><span>{{ o.stockCode }} · {{ o.stockName }}</span></div>
+              <div class="kv"><span>Raising</span><span>GHS {{ money(o.raising) }}</span></div>
+              <div class="kv"><span>Max per account</span><span>{{ o.maxShares ? qty(o.maxShares) : 'No limit' }}</span></div>
+              <div class="kv"><span>Application fee</span><span>GHS {{ money(o.applicationFee) }}</span></div>
+              <div class="kv"><span>Receiving account</span><span>{{ o.receivingAccount || '-' }}</span></div>
+              <div class="kv"><span>Lead manager</span><span>{{ o.leadManager || '-' }}</span></div>
+              <div class="kv"><span>Registrar</span><span>{{ o.registrarName || '-' }}</span></div>
+              <div class="kv"><span>Set up by</span><span>{{ o.makerName || '-' }}</span></div>
+              <div class="kv"><span>Approved by</span><span>{{ o.checkerName || '-' }}</span></div>
+              <div class="kv"><span>Clients notified</span><span>{{ o.notifyClients ? 'Yes' : 'No' }}</span></div>
+              @if (o.prospectusUrl) { <div class="kv"><span>Prospectus</span><a [href]="o.prospectusUrl" target="_blank" rel="noopener">Open</a></div> }
+              @if (o.summary) { <div class="notes">{{ o.summary }}</div> }
+            </div>
+          </div>
+        </div>
+    }
+  }
+</div>
+
+<!-- step dialog: return, withdraw, extend, remit, credit -->
+<p-dialog [header]="action?.title || ''" [visible]="!!action" (visibleChange)="!$event && (action = null)" [modal]="true" [style]="{ width: '520px', maxWidth: '96vw' }" appendTo="body">
+  @if (action) {
+    @switch (action.kind) {
+      @case ('extend') {
+        <div class="field"><label class="field-label" for="of-x-cut">New client cut-off</label><input id="of-x-cut" type="datetime-local" pInputText [(ngModel)]="action.cutoffAt" /></div>
+        <div class="field"><label class="field-label" for="of-x-close">New closing time</label><input id="of-x-close" type="datetime-local" pInputText [(ngModel)]="action.closesAt" /></div>
+        <p class="small muted">Extending changes the dates and tells applicants.</p>
+      }
+      @case ('remit') {
+        <div class="kv"><span>Applications to pay</span><strong>{{ (o.countsByStatus?.SUBMITTED || 0) | number }}</strong></div>
+        <div class="kv"><span>Total to pay over</span><strong>GHS {{ money(o.amountHeld) }}</strong></div>
+        <div class="field"><label class="field-label" for="of-r-ref">Bank transfer reference</label><input id="of-r-ref" pInputText [(ngModel)]="action.reference" maxlength="80" class="w-full" /></div>
+        <div class="field"><label class="field-label" for="of-r-date">Date paid</label><input id="of-r-date" type="date" pInputText [(ngModel)]="action.date" /></div>
+        <p class="small muted">This takes each held amount from the client's cash, ends the holds and marks applications paid. One the cash no longer covers is cancelled.@if (isRights) { Rights nobody took up lapse now. }</p>
+      }
+      @case ('credit') {
+        <div class="field"><label class="field-label" for="of-c-ref">CSD crediting reference</label><input id="of-c-ref" pInputText [(ngModel)]="action.reference" maxlength="80" class="w-full" /></div>
+        <p class="small muted">Each allotted application becomes a holding at the offer price, with no fees, and the client is told.</p>
+      }
+      @default {
+        <div class="field">
+          <label class="field-label" for="of-note">{{ action.kind === 'withdraw' ? 'Reason (clients see this)' : 'What needs changing' }}</label>
+          <textarea id="of-note" pTextarea [(ngModel)]="action.note" rows="4" class="w-full" maxlength="1000"></textarea>
+        </div>
+        @if (action.kind === 'withdraw') { <p class="small bad">Withdrawing releases or refunds every application and tells everyone. It cannot be undone.</p> }
+      }
+    }
+  }
+  <ng-template #footer>
+    <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="action = null" />
+    <p-button [label]="action?.kind === 'withdraw' ? 'Withdraw offer' : action?.kind === 'return' ? 'Return' : action?.kind === 'extend' ? 'Extend' : action?.kind === 'remit' ? 'Record remittance' : 'Credit shares'"
+              [severity]="action?.kind === 'withdraw' ? 'danger' : undefined" [loading]="busy.on" (onClick)="runAction()" />
+  </ng-template>
+</p-dialog>
