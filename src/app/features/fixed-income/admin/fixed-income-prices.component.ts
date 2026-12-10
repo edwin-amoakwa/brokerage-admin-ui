@@ -35,6 +35,15 @@ export class FixedIncomePricesComponent {
     return this.prices.filter((p) => p.fixedIncomeId).length;
   }
 
+  /** Rows with neither ISIN nor issuer code: the server cannot key them, so it skips them. */
+  get unidentifiedCount(): number {
+    return this.prices.filter((p) => this.isUnidentified(p)).length;
+  }
+
+  isUnidentified(row: any): boolean {
+    return !row.isin?.trim() && !row.issuerCode?.trim();
+  }
+
   get existingCount(): number {
     return this.prices.filter((p) => p.existing).length;
   }
@@ -52,7 +61,13 @@ export class FixedIncomePricesComponent {
   }
 
   async save() {
-    if (!(await this.notify.confirm(`Save all ${this.prices.length} fetched price(s)?`, 'Save prices', 'Save'))) {
+    const savable = this.prices.length - this.unidentifiedCount;
+    if (!savable) {
+      this.notify.warn('None of the fetched rows has an ISIN or issuer code, so there is nothing to save');
+      return;
+    }
+    const skipNote = this.unidentifiedCount ? ` ${this.unidentifiedCount} row(s) without an ISIN or issuer code will be skipped.` : '';
+    if (!(await this.notify.confirm(`Save ${savable} fetched price(s)?${skipNote}`, 'Save prices', 'Save'))) {
       return;
     }
     this.saving = true;

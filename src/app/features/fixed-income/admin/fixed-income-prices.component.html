@@ -9,7 +9,7 @@
     <p-button label="Fetch" icon="pi pi-cloud-download" [loading]="fetching" (onClick)="fetch()" />
     @if (prices.length) {
       <p-button label="Save prices" icon="pi pi-check" severity="success" [loading]="saving" (onClick)="save()" />
-      <span class="muted">{{ prices.length }} price(s), {{ matchedCount }} matched to a security, {{ existingCount }} already saved</span>
+      <span class="muted">{{ prices.length }} price(s), {{ matchedCount }} matched to a security, {{ existingCount }} already saved@if (unidentifiedCount) {, <span class="warn-text">{{ unidentifiedCount }} without ISIN or issuer code (will be skipped)</span>}</span>
     }
   </div>
 
@@ -36,7 +36,15 @@
               <span class="muted">No match</span>
             }
           </td>
-          <td>@if (row.existing) { <p-tag value="Will update" severity="info" /> } @else { <p-tag value="New" severity="success" /> }</td>
+          <td>
+            @if (isUnidentified(row)) {
+              <p-tag value="Skipped: no ISIN" severity="warn" />
+            } @else if (row.existing) {
+              <p-tag value="Will update" severity="info" />
+            } @else {
+              <p-tag value="New" severity="success" />
+            }
+          </td>
         </tr>
       </ng-template>
       <ng-template #emptymessage><tr><td colspan="8">No fixed income prices found for the selected date.</td></tr></ng-template>
