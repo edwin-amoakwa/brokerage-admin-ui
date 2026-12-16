@@ -13,7 +13,8 @@ import { PageHeaderComponent } from '../../../shared/page-header/page-header.com
  * Fixed-income market prices fetched from the Stately market-data service for
  * a date (JSF sysadmin/fixed-income-prices.xhtml): fetch, preview, save.
  * Saving is an upsert keyed on market date + ISIN, so saving again updates
- * rows instead of duplicating them.
+ * rows instead of duplicating them. The issue date is required: rows without
+ * one (or without an ISIN / issuer code) are flagged and not saved.
  */
 @Component({
   selector: 'app-fixed-income-prices',
@@ -44,6 +45,30 @@ export class FixedIncomePricesComponent {
     return !row.isin?.trim() && !row.issuerCode?.trim();
   }
 
+  /** The issue date is required: rows without one are shown but not saved. */
+  get missingIssueDateCount(): number {
+    return this.prices.filter((p) => this.isMissingIssueDate(p)).length;
+  }
+
+  isMissingIssueDate(row: any): boolean {
+    return !row.issueDate;
+  }
+
+  /** Why a row will not be saved, or null when it will. */
+  skipReason(row: any): string | null {
+    if (this.isUnidentified(row)) {
+      return 'Skipped: no ISIN';
+    }
+    if (this.isMissingIssueDate(row)) {
+      return 'Skipped: no issue date';
+    }
+    return null;
+  }
+
+  get skippedCount(): number {
+    return this.prices.filter((p) => this.skipReason(p)).length;
+  }
+
   get existingCount(): number {
     return this.prices.filter((p) => p.existing).length;
   }
@@ -61,12 +86,19 @@ export class FixedIncomePricesComponent {
   }
 
   async save() {
-    const savable = this.prices.length - this.unidentifiedCount;
+    const savable = this.prices.length - this.skippedCount;
     if (!savable) {
-      this.notify.warn('None of the fetched rows has an ISIN or issuer code, so there is nothing to save');
+      this.notify.warn('None of the fetched rows can be saved: each one is missing an issue date, or has no ISIN or issuer code');
       return;
     }
-    const skipNote = this.unidentifiedCount ? ` ${this.unidentifiedCount} row(s) without an ISIN or issuer code will be skipped.` : '';
+    const reasons = [];
+    if (this.missingIssueDateCount) {
+      reasons.push(`${this.missingIssueDateCount} missing an issue date`);
+    }
+    if (this.unidentifiedCount) {
+      reasons.push(`${this.unidentifiedCount} without an ISIN or issuer code`);
+    }
+    const skipNote = reasons.length ? ` ${this.skippedCount} row(s) will not be saved (${reasons.join(', ')}).` : '';
     if (!(await this.notify.confirm(`Save ${savable} fetched price(s)?${skipNote}`, 'Save prices', 'Save'))) {
       return;
     }
