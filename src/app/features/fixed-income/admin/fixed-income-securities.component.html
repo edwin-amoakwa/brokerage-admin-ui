@@ -1,5 +1,6 @@
 @if (step === 0) {
   <app-page-header title="Fixed Income Securities" subtitle="Bills, notes and bonds with their coupon schedules">
+    <p-button label="Fetch from market data" icon="pi pi-cloud-download" severity="secondary" [outlined]="true" (onClick)="openFetch()" />
     <p-button label="Add new security" icon="pi pi-plus" (onClick)="create()" />
   </app-page-header>
 
@@ -206,5 +207,69 @@
     <p-button label="Back to terms" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" (onClick)="step = 1" />
     <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="close()" />
     <p-button label="Save security" icon="pi pi-check" [loading]="busy" (onClick)="save()" />
+  </div>
+}
+
+@if (step === 3) {
+  <app-page-header title="Fetch securities from market data" subtitle="Preview securities issued in a date range, then save: new ones are created, existing ones updated" />
+  <div class="card">
+    <div class="filter-bar">
+      <div class="field">
+        <label class="field-label">Issued from<span class="req">*</span></label>
+        <input type="date" pInputText [(ngModel)]="fetchFrom" />
+      </div>
+      <div class="field">
+        <label class="field-label">Issued to<span class="req">*</span></label>
+        <input type="date" pInputText [(ngModel)]="fetchTo" />
+      </div>
+      <p-button label="Fetch" icon="pi pi-cloud-download" [loading]="fetching" (onClick)="fetchSecurities()" />
+      @if (savableCount) {
+        <p-button label="Save securities" icon="pi pi-check" severity="success" [loading]="importing" (onClick)="saveFetched()" />
+      }
+      @if (fetchedRows.length) {
+        <span class="muted">
+          {{ fetchedRows.length }} security(ies): {{ countOf('NEW') }} new, {{ countOf('UPDATE') }} to update, {{ countOf('UNCHANGED') }} up to date@if (newIssuerCount) {, {{ newIssuerCount }} new issuer(s)}@if (countOf('SKIP')) {, <span class="warn-text">{{ countOf('SKIP') }} skipped</span>}
+        </span>
+      }
+    </div>
+
+    @if (fetched) {
+      <p-table [value]="fetchedRows" size="small" [paginator]="fetchedRows.length > 15" [rows]="15">
+        <ng-template #header>
+          <tr>
+            <th>Security</th><th>Issuer</th><th>Subclass</th><th>Tenor</th><th class="text-right">Coupon %</th>
+            <th>Issue date</th><th>Maturity</th><th>Brokerage match</th><th>Action</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td><strong>{{ row.securityCode || '-' }}</strong><br /><span class="muted small">{{ row.isinCode }}</span></td>
+            <td>{{ row.issuer || row.issuerCode || '-' }}</td>
+            <td>{{ row.assetSubClassName || '-' }}</td>
+            <td>{{ row.tenorName || '-' }}</td>
+            <td class="text-right">{{ row.coupon | number: '1.2-4' }}</td>
+            <td>{{ row.issueDate | date: 'dd/MM/yyyy' }}</td>
+            <td>{{ row.maturityDate | date: 'dd/MM/yyyy' }}</td>
+            <td>
+              @if (row.fixedIncomeCode) {
+                {{ row.fixedIncomeCode }}
+              } @else {
+                <span class="muted">No match</span>
+              }
+            </td>
+            <td>
+              <p-tag [value]="actionLabel(row.action)" [severity]="actionSeverity(row.action)" />
+              @if (row.note) {
+                <div class="small" [class.warn-text]="row.action === 'SKIP'" [class.muted]="row.action !== 'SKIP'">{{ row.note }}</div>
+              }
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage><tr><td colspan="9">No fixed income securities were issued in the selected date range.</td></tr></ng-template>
+      </p-table>
+    }
+  </div>
+  <div class="form-actions">
+    <p-button label="Back to register" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" (onClick)="close()" />
   </div>
 }

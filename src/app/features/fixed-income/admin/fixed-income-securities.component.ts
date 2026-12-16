@@ -21,6 +21,10 @@ import { FixedIncomeOptionsService, addDays } from '../fixed-income-options.serv
  * coupon / principal schedule (JSF sysadmin/fixed-income.xhtml). Saving an
  * edited security replaces its schedule (the JSF page appended a second copy);
  * delete removes schedule and security together.
+ *
+ * Step 3 fetches securities issued in a date range from the market data
+ * service for preview; saving creates new ones and updates matched ones
+ * (ISIN, then security code), like the fixed-income prices page.
  */
 @Component({
   selector: 'app-fixed-income-securities',
@@ -56,6 +60,13 @@ export class FixedIncomeSecuritiesComponent implements OnInit {
   dayCounts: any[] = [];
   issuers: any[] = [];
   private lastEvent: any = { first: 0, rows: 20 };
+
+  fetchFrom: string | null = addDays(today(), -30);
+  fetchTo: string | null = today();
+  fetchedRows: any[] = [];
+  fetched = false;
+  fetching = false;
+  importing = false;
 
   async ngOnInit() {
     const [options, ratePolicies, dayCounts] = await Promise.all([
@@ -188,6 +199,73 @@ export class FixedIncomeSecuritiesComponent implements OnInit {
     this.busy = false;
     if (response.success) {
       this.lookups.invalidate('fixed-income-securities');
+      this.close();
+    }
+  }
+
+  /** Fetch from market data: date range, preview, save. */
+  openFetch() {
+    this.fetchedRows = [];
+    this.fetched = false;
+    this.step = 3;
+  }
+
+  countOf(action: string): number {
+    return this.fetchedRows.filter((r) => r.action === action).length;
+  }
+
+  get savableCount(): number {
+    return this.countOf('NEW') + this.countOf('UPDATE');
+  }
+
+  get newIssuerCount(): number {
+    return new Set(this.fetchedRows.filter((r) => r.newIssuer && r.action !== 'SKIP').map((r) => r.issuerCode || r.issuer)).size;
+  }
+
+  actionLabel(action: string): string {
+    return ({ NEW: 'New', UPDATE: 'Will update', UNCHANGED: 'Up to date', SKIP: 'Skipped' } as any)[action] ?? action;
+  }
+
+  actionSeverity(action: string): 'success' | 'info' | 'secondary' | 'warn' {
+    return ({ NEW: 'success', UPDATE: 'info', UNCHANGED: 'secondary', SKIP: 'warn' } as any)[action] ?? 'secondary';
+  }
+
+  async fetchSecurities() {
+    if (!this.fetchFrom || !this.fetchTo) {
+      this.notify.warn('Please select the issue date range');
+      return;
+    }
+    if (this.fetchTo < this.fetchFrom) {
+      this.notify.warn('The end of the issue date range cannot fall before its start');
+      return;
+    }
+    this.fetching = true;
+    const response = await this.api.get('fixed-income-securities/fetch', { fromDate: this.fetchFrom, toDate: this.fetchTo });
+    this.fetching = false;
+    this.fetched = response.success;
+    this.fetchedRows = response.success ? response.data || [] : [];
+  }
+
+  async saveFetched() {
+    const savable = this.savableCount;
+    if (!savable) {
+      this.notify.warn('Every fetched security is either already up to date or cannot be saved');
+      return;
+    }
+    const parts = [`${this.countOf('NEW')} new`, `${this.countOf('UPDATE')} to update`];
+    const issuers = this.newIssuerCount ? ` ${this.newIssuerCount} new issuer(s) will be created.` : '';
+    const skipped = this.countOf('SKIP') ? ` ${this.countOf('SKIP')} row(s) will be skipped.` : '';
+    if (!(await this.notify.confirm(`Save ${savable} security(ies) (${parts.join(', ')})?${issuers}${skipped}`, 'Save securities', 'Save'))) {
+      return;
+    }
+    this.importing = true;
+    const response = await this.api.post('fixed-income-securities/import', { securities: this.fetchedRows });
+    this.importing = false;
+    if (response.success) {
+      this.lookups.invalidate('fixed-income-securities');
+      this.lookups.invalidate('security-issuers');
+      this.fetchedRows = [];
+      this.fetched = false;
       this.close();
     }
   }
