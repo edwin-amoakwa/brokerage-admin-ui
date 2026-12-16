@@ -1,31 +1,47 @@
-<app-page-header title="Fixed Income Market Prices" subtitle="Fetch prices and yields from the market data service" />
+@if (view === 'list') {
+  <app-page-header title="Fixed Income Market Prices" subtitle="Saved prices and yields: fetch them from the market data service, upload them, or add them by hand">
+    <p-button label="Fetch from market data" icon="pi pi-cloud-download" severity="secondary" [outlined]="true" (onClick)="openFetch()" />
+    <p-button label="Upload prices" icon="pi pi-upload" severity="secondary" [outlined]="true" (onClick)="openUpload()" />
+    <p-button label="Add market price" icon="pi pi-plus" (onClick)="create()" />
+  </app-page-header>
 
-<div class="card">
-  <div class="filter-bar">
-    <div class="field">
-      <label class="field-label">Market date<span class="req">*</span></label>
-      <input type="date" pInputText [(ngModel)]="marketDate" />
+  <div class="card">
+    <div class="filter-bar">
+      <div class="field">
+        <label class="field-label">Market date from</label>
+        <input type="date" pInputText [(ngModel)]="fromDate" />
+      </div>
+      <div class="field">
+        <label class="field-label">Market date to</label>
+        <input type="date" pInputText [(ngModel)]="toDate" />
+      </div>
+      <div class="field">
+        <label class="field-label">ISIN / issuer code</label>
+        <input type="text" pInputText [(ngModel)]="keyword" placeholder="Search" (keyup.enter)="reload()" />
+      </div>
+      <p-button label="Load" icon="pi pi-search" (onClick)="reload()" />
+      <span class="muted">{{ total }} price(s)</span>
     </div>
-    <p-button label="Fetch" icon="pi pi-cloud-download" [loading]="fetching" (onClick)="fetch()" />
-    @if (prices.length) {
-      <p-button label="Save prices" icon="pi pi-check" severity="success" [loading]="saving" (onClick)="save()" />
-      <span class="muted">{{ prices.length }} price(s), {{ matchedCount }} matched to a security, {{ existingCount }} already saved@if (missingIssueDateCount) {, <span class="warn-text">{{ missingIssueDateCount }} missing issue date (will not be saved)</span>}@if (unidentifiedCount) {, <span class="warn-text">{{ unidentifiedCount }} without ISIN or issuer code (will not be saved)</span>}</span>
-    }
-  </div>
-
-  @if (fetched) {
-    <p-table [value]="prices" size="small" [paginator]="prices.length > 10" [rows]="10">
+    <p-table [value]="rows" [lazy]="true" (onLazyLoad)="load($event)" [paginator]="true" [rows]="20" [totalRecords]="total"
+             [loading]="loading" size="small" [first]="first" [rowsPerPageOptions]="[20, 50, 100]">
       <ng-template #header>
         <tr>
-          <th>Market date</th><th>ISIN</th><th>Issuer code</th><th>Issue date</th><th>Maturity date</th><th class="text-right">Market price</th>
-          <th class="text-right">Yield %</th><th>Security</th><th></th>
+          <th>Market date</th><th>ISIN</th><th>Issuer code</th><th>Security</th><th>Issue date</th><th>Maturity date</th>
+          <th class="text-right">Market price</th><th class="text-right">Yield %</th><th class="actions-col"></th>
         </tr>
       </ng-template>
       <ng-template #body let-row>
         <tr>
           <td>{{ row.marketDate | date: 'dd/MM/yyyy' }}</td>
-          <td>{{ row.isin }}</td>
-          <td>{{ row.issuerCode }}</td>
+          <td>{{ row.isin || '-' }}</td>
+          <td>{{ row.issuerCode || '-' }}</td>
+          <td>
+            @if (row.fixedIncomeName) {
+              {{ row.fixedIncomeName }}
+            } @else {
+              <span class="muted">No match</span>
+            }
+          </td>
           <td>
             @if (row.issueDate) {
               {{ row.issueDate | date: 'dd/MM/yyyy' }}
@@ -36,25 +52,187 @@
           <td>{{ row.maturityDate | date: 'dd/MM/yyyy' }}</td>
           <td class="text-right">{{ row.marketPrice | number: '1.2-5' }}</td>
           <td class="text-right">{{ row.yield | number: '1.2-5' }}</td>
-          <td>
-            @if (row.fixedIncomeName) {
-              {{ row.fixedIncomeName }}
-            } @else {
-              <span class="muted">No match</span>
-            }
-          </td>
-          <td>
-            @if (skipReason(row); as reason) {
-              <p-tag [value]="reason" severity="warn" />
-            } @else if (row.existing) {
-              <p-tag value="Will update" severity="info" />
-            } @else {
-              <p-tag value="New" severity="success" />
-            }
+          <td class="actions-col">
+            <p-button icon="pi pi-pencil" [text]="true" size="small" (onClick)="edit(row)" ariaLabel="Edit" />
+            <p-button icon="pi pi-trash" [text]="true" size="small" severity="danger" (onClick)="remove(row)" ariaLabel="Delete" />
           </td>
         </tr>
       </ng-template>
-      <ng-template #emptymessage><tr><td colspan="9">No fixed income prices found for the selected date.</td></tr></ng-template>
+      <ng-template #emptymessage><tr><td colspan="9">No fixed income prices saved for the selected market dates.</td></tr></ng-template>
     </p-table>
+  </div>
+}
+
+@if (view === 'fetch') {
+  <app-page-header title="Fetch prices from market data" subtitle="Preview the prices and yields for a market date, then save: new ones are created, existing ones updated" />
+  <div class="card">
+    <div class="filter-bar">
+      <div class="field">
+        <label class="field-label">Market date<span class="req">*</span></label>
+        <input type="date" pInputText [(ngModel)]="marketDate" />
+      </div>
+      <p-button label="Fetch" icon="pi pi-cloud-download" [loading]="fetching" (onClick)="fetch()" />
+      @if (prices.length) {
+        <p-button label="Save prices" icon="pi pi-check" severity="success" [loading]="saving" (onClick)="save()" />
+        <span class="muted">{{ prices.length }} price(s), {{ matchedCount }} matched to a security, {{ existingCount }} already saved@if (missingIssueDateCount) {, <span class="warn-text">{{ missingIssueDateCount }} missing issue date (will not be saved)</span>}@if (unidentifiedCount) {, <span class="warn-text">{{ unidentifiedCount }} without ISIN or issuer code (will not be saved)</span>}</span>
+      }
+    </div>
+
+    @if (fetched) {
+      <p-table [value]="prices" size="small" [paginator]="prices.length > 10" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Market date</th><th>ISIN</th><th>Issuer code</th><th>Issue date</th><th>Maturity date</th><th class="text-right">Market price</th>
+            <th class="text-right">Yield %</th><th>Security</th><th></th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>{{ row.marketDate | date: 'dd/MM/yyyy' }}</td>
+            <td>{{ row.isin }}</td>
+            <td>{{ row.issuerCode }}</td>
+            <td>
+              @if (row.issueDate) {
+                {{ row.issueDate | date: 'dd/MM/yyyy' }}
+              } @else {
+                <span class="warn-text">Missing</span>
+              }
+            </td>
+            <td>{{ row.maturityDate | date: 'dd/MM/yyyy' }}</td>
+            <td class="text-right">{{ row.marketPrice | number: '1.2-5' }}</td>
+            <td class="text-right">{{ row.yield | number: '1.2-5' }}</td>
+            <td>
+              @if (row.fixedIncomeName) {
+                {{ row.fixedIncomeName }}
+              } @else {
+                <span class="muted">No match</span>
+              }
+            </td>
+            <td>
+              @if (skipReason(row); as reason) {
+                <p-tag [value]="reason" severity="warn" />
+              } @else if (row.existing) {
+                <p-tag value="Will update" severity="info" />
+              } @else {
+                <p-tag value="New" severity="success" />
+              }
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage><tr><td colspan="9">No fixed income prices found for the selected date.</td></tr></ng-template>
+      </p-table>
+    }
+  </div>
+  <div class="form-actions">
+    <p-button label="Back to saved prices" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" (onClick)="closeFetch()" />
+  </div>
+}
+
+<p-dialog [header]="record?.id ? 'Edit market price' : 'New market price'" [(visible)]="dialogVisible" [modal]="true" [style]="{ width: '640px', maxWidth: '96vw' }" appendTo="body">
+  @if (record) {
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="field-label">Market date<span class="req">*</span></label>
+        <input type="date" pInputText [(ngModel)]="record.marketDate" class="w-full" />
+      </div>
+      <div class="col-md-6">
+        <label class="field-label">Security</label>
+        <p-select [(ngModel)]="record.fixedIncomeId" (onChange)="securityChanged($event.value)" [options]="securities" optionLabel="itemName" optionValue="id"
+                  [filter]="true" [showClear]="true" placeholder="Select to fill the details" class="w-full" appendTo="body" />
+      </div>
+      <div class="col-md-6">
+        <label class="field-label">ISIN</label>
+        <input type="text" pInputText [(ngModel)]="record.isin" class="w-full" />
+      </div>
+      <div class="col-md-6">
+        <label class="field-label">Issuer code</label>
+        <input type="text" pInputText [(ngModel)]="record.issuerCode" class="w-full" />
+      </div>
+      <div class="col-md-6">
+        <label class="field-label">Issue date<span class="req">*</span></label>
+        <input type="date" pInputText [(ngModel)]="record.issueDate" class="w-full" />
+      </div>
+      <div class="col-md-6">
+        <label class="field-label">Maturity date</label>
+        <input type="date" pInputText [(ngModel)]="record.maturityDate" class="w-full" />
+      </div>
+      <div class="col-md-6">
+        <label class="field-label">Market price<span class="req">*</span></label>
+        <p-inputnumber [(ngModel)]="record.marketPrice" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="6" [min]="0" class="w-full" />
+      </div>
+      <div class="col-md-6">
+        <label class="field-label">Yield %</label>
+        <p-inputnumber [(ngModel)]="record.yield" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="6" class="w-full" />
+      </div>
+      <div class="col-md-12">
+        <small class="muted">Enter the ISIN or issuer code, or select the security. One price is kept per market date and security.</small>
+      </div>
+    </div>
   }
-</div>
+  <ng-template #footer>
+    <p-button label="Cancel" severity="secondary" [outlined]="true" (onClick)="dialogVisible = false" />
+    <p-button label="Save" icon="pi pi-check" [loading]="savingRecord" (onClick)="saveRecord()" />
+  </ng-template>
+</p-dialog>
+
+<p-dialog header="Upload fixed income prices" [(visible)]="uploadVisible" [modal]="true" [style]="{ width: '1000px', maxWidth: '96vw' }" appendTo="body">
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="field-label">Excel file<span class="req">*</span></label>
+      <input #priceFile type="file" accept=".xls,.xlsx" class="w-full" (change)="setUploadFile(priceFile.files?.[0] || null)" />
+      <app-upload-template file="fixed-income-prices-upload-template.xlsx" />
+    </div>
+    <div class="col-md-6">
+      <small class="muted">
+        Columns: A Market date, B ISIN, C Issuer code, D Issue date, E Maturity date, F Market price, G Yield %.
+        The first row is a header. Each row needs a market date, an ISIN or issuer code, an issue date and a market price.
+        An existing price for the same security and market date is updated.
+      </small>
+    </div>
+  </div>
+  @if (uploadPreview) {
+    <div class="mt-3">
+      <app-stat-tiles [tiles]="uploadTiles" />
+      <p-table [value]="uploadPreview.rows" size="small" [paginator]="uploadPreview.rows.length > 10" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Row</th><th>Market date</th><th>ISIN</th><th>Issuer code</th><th>Security</th><th>Issue date</th>
+            <th class="text-right">Price</th><th class="text-right">Yield %</th><th>Outcome</th><th>Reason</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>{{ row.rowNo }}</td>
+            <td>{{ row.marketDate | date: 'dd/MM/yyyy' }}</td>
+            <td>{{ row.isin }}</td>
+            <td>{{ row.issuerCode }}</td>
+            <td>
+              @if (row.fixedIncomeName) {
+                {{ row.fixedIncomeName }}
+              } @else {
+                <span class="muted">No match</span>
+              }
+            </td>
+            <td>
+              @if (row.issueDate) {
+                {{ row.issueDate | date: 'dd/MM/yyyy' }}
+              } @else {
+                <span class="warn-text">Missing</span>
+              }
+            </td>
+            <td class="text-right">{{ row.marketPrice | number: '1.2-5' }}</td>
+            <td class="text-right">{{ row.yield | number: '1.2-5' }}</td>
+            <td><p-tag [value]="row.outcome" [severity]="uploadSeverity(row.outcome)" /></td>
+            <td [class.warn-text]="row.outcome === 'Skipped'">{{ row.reason }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  }
+  <ng-template #footer>
+    <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="uploadVisible = false" />
+    <p-button label="Clear" severity="secondary" [outlined]="true" (onClick)="uploadPreview = null" [disabled]="!uploadPreview" />
+    <p-button label="Read file" icon="pi pi-file-excel" severity="secondary" [loading]="reading" (onClick)="readFile()" />
+    <p-button [label]="'Save ' + uploadSaveableCount() + ' price(s)'" icon="pi pi-check" [disabled]="!uploadSaveableCount()" [loading]="confirming" (onClick)="confirmUpload()" />
+  </ng-template>
+</p-dialog>
