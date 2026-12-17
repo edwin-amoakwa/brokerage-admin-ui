@@ -1,5 +1,5 @@
 @if (!batch) {
-  <app-page-header title="Order Batching" subtitle="Group pending fixed income orders by asset sub class and execute batches">
+  <app-page-header title="Order Batching" subtitle="Group pending fixed income orders by security and execute batches">
     <p-button label="Batch pending orders" icon="pi pi-box" [loading]="batching" (onClick)="batchPending()" />
   </app-page-header>
 
@@ -55,7 +55,7 @@
                    [loading]="loadingBatches" size="small" dataKey="id">
             <ng-template #header>
               <tr>
-                <th>Date</th><th>Asset sub class</th><th class="text-right">Orders</th><th class="text-right">Executed</th><th>Status</th>
+                <th>Date</th><th>Security</th><th>Asset sub class</th><th class="text-right">Orders</th><th class="text-right">Executed</th><th>Status</th>
                 <th class="text-right">Est. buy cost</th><th class="text-right">Est. sell cost</th><th class="text-right">Est. comms</th>
                 <th class="actions-col"></th>
               </tr>
@@ -64,6 +64,7 @@
               <tr>
                 <td>{{ row.batchDate | date: 'dd/MM/yyyy' }}</td>
                 <td>{{ batchLabel(row) }}</td>
+                <td>{{ row.subClassName || '-' }}</td>
                 <td class="text-right">{{ row.totalOrdersCount }}</td>
                 <td class="text-right">{{ row.ordersExecuted || 0 }} / {{ row.totalOrdersCount }}</td>
                 <td><p-tag [value]="batchStatusLabel(row)" [severity]="batchStatusSeverity(row)" /></td>
@@ -80,7 +81,7 @@
                 </td>
               </tr>
             </ng-template>
-            <ng-template #emptymessage><tr><td colspan="9">No batches.</td></tr></ng-template>
+            <ng-template #emptymessage><tr><td colspan="10">No batches.</td></tr></ng-template>
           </p-table>
         </p-tabpanel>
       </p-tabpanels>
@@ -99,7 +100,9 @@
   <div class="card">
     <div class="detail-grid">
       <div><div class="label">Batch date</div><div class="value">{{ batch.batchDate | date: 'dd/MM/yyyy' }}</div></div>
-      <div><div class="label">Asset sub class</div><div class="value">{{ batchLabel(batch) }}</div></div>
+      <div><div class="label">Security</div><div class="value">{{ batchLabel(batch) }}</div></div>
+      <div><div class="label">ISIN</div><div class="value">{{ batch.isin || '-' }}</div></div>
+      <div><div class="label">Asset sub class</div><div class="value">{{ batch.subClassName || '-' }}</div></div>
       <div><div class="label">Total orders</div><div class="value">{{ batch.totalOrdersCount }}</div></div>
       <div>
         <div class="label">Executed</div>
@@ -150,17 +153,20 @@
   @if (execForm) {
     <div class="row g-3">
       <div class="col-md-6">
-        <label class="field-label">Default security</label>
+        <label class="field-label">{{ execBatch?.fixedIncomeId ? 'Security' : 'Default security' }}</label>
         <div class="d-flex gap-2 align-items-center">
           <div class="flex-grow-1">
             <app-entity-picker kind="fixed-income" [value]="execSecurity" [params]="execBatch?.subClass ? { assetSubClass: execBatch.subClass } : {}"
+                               [disabled]="!!execBatch?.fixedIncomeId" [clearable]="!execBatch?.fixedIncomeId"
                                (selected)="onDefaultSecuritySelected($event)" buttonLabel="Find" placeholder="Select security for batch orders" />
           </div>
-          @if (execSecurity) {
+          @if (execSecurity && !execBatch?.fixedIncomeId) {
             <p-button label="Apply to all" size="small" severity="secondary" [outlined]="true" (onClick)="applySecurityToAll()" />
           }
         </div>
-        <small class="muted">Fills any order without a security; existing order securities stay unless you click Apply to all.</small>
+        @if (!execBatch?.fixedIncomeId) {
+          <small class="muted">Fills any order without a security; existing order securities stay unless you click Apply to all.</small>
+        }
       </div>
       <div class="col-md-3">
         <label class="field-label">Transaction date<span class="req">*</span></label>
@@ -236,6 +242,7 @@
           <td class="text-right">{{ row.amountLeft | number: '1.2-2' }}</td>
           <td class="security-cell">
             <app-entity-picker kind="fixed-income" [value]="row.security" [params]="execBatch?.subClass ? { assetSubClass: execBatch.subClass } : {}"
+                               [disabled]="!!execBatch?.fixedIncomeId" [clearable]="!execBatch?.fixedIncomeId"
                                (selected)="row.security = $event" placeholder="Pick security" />
           </td>
           @if (execForm.market === 'SECONDARY') {

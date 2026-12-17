@@ -109,7 +109,7 @@ export class FiOrderBatchesComponent implements OnInit {
   }
 
   async batchPending() {
-    if (!(await this.notify.confirm('Group un-batched pending orders into batches by asset sub class?', 'Batch pending orders', 'Batch'))) {
+    if (!(await this.notify.confirm('Group un-batched pending orders into batches by fixed income security?', 'Batch pending orders', 'Batch'))) {
       return;
     }
     this.batching = true;
@@ -166,7 +166,7 @@ export class FiOrderBatchesComponent implements OnInit {
   }
 
   batchLabel(b: any): string {
-    return b?.subClassName || b?.batchTags || 'Unclassified';
+    return b?.fixedIncomeName || b?.batchTags || 'No Security';
   }
 
   batchStatusLabel(b: any): string {
@@ -218,12 +218,15 @@ export class FiOrderBatchesComponent implements OnInit {
       this.notify.warn('All orders in this batch are already executed or closed');
       return;
     }
+    const batchSec = target.fixedIncomeId
+      ? { id: target.fixedIncomeId, displayName: target.fixedIncomeName, currency: target.currency }
+      : null;
     this.execBatch = target;
-    this.execSecurity = null;
+    this.execSecurity = batchSec;
     this.execForm = {
       valueDate: today(),
       market: 'PRIMARY',
-      currency: 'GHS',
+      currency: target.currency || 'GHS',
       executionType: 'FILL',
       price: 100,
       ytm: null,
@@ -239,7 +242,7 @@ export class FiOrderBatchesComponent implements OnInit {
         buySellName: o.buySellName,
         amount: o.amount,
         amountLeft: left,
-        security: o.fixedIncomeId ? { id: o.fixedIncomeId, displayName: o.fixedIncomeName } : null,
+        security: o.fixedIncomeId ? { id: o.fixedIncomeId, displayName: o.fixedIncomeName } : batchSec,
         cost: left,
         faceValue: left,
         price: 100,
