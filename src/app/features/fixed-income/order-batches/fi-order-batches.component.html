@@ -1,5 +1,5 @@
 @if (!batch) {
-  <app-page-header title="Order Batching" subtitle="Group pending fixed income orders into batches">
+  <app-page-header title="Order Batching" subtitle="Group pending fixed income orders by asset sub class and execute batches">
     <p-button label="Batch pending orders" icon="pi pi-box" [loading]="batching" (onClick)="batchPending()" />
   </app-page-header>
 
@@ -19,7 +19,7 @@
                    [loading]="loadingPending" size="small" dataKey="id">
             <ng-template #header>
               <tr>
-                <th>Date</th><th>Order No</th><th>Account</th><th>Buy/Sell</th><th>Asset sub class</th>
+                <th>Date</th><th>Order No</th><th>Account</th><th>Buy/Sell</th><th>Asset sub class</th><th>Security</th>
                 <th class="text-right">Amount</th><th class="text-right">Qty sold</th><th class="text-right">Qty left</th><th>Batch</th>
               </tr>
             </ng-template>
@@ -30,6 +30,7 @@
                 <td>{{ row.accountName }}</td>
                 <td>{{ row.buySellName }}</td>
                 <td>{{ row.subClassName }}</td>
+                <td>{{ row.fixedIncomeName || '-' }}</td>
                 <td class="text-right">{{ row.amount | number: '1.2-2' }}</td>
                 <td class="text-right">{{ row.amountSold | number: '1.2-2' }}</td>
                 <td class="text-right">{{ row.amountLeft | number: '1.2-2' }}</td>
@@ -42,7 +43,7 @@
                 </td>
               </tr>
             </ng-template>
-            <ng-template #emptymessage><tr><td colspan="9">No pending orders.</td></tr></ng-template>
+            <ng-template #emptymessage><tr><td colspan="10">No pending orders.</td></tr></ng-template>
           </p-table>
         </p-tabpanel>
         <p-tabpanel value="batches">
@@ -54,42 +55,60 @@
                    [loading]="loadingBatches" size="small" dataKey="id">
             <ng-template #header>
               <tr>
-                <th>Date</th><th>Batch tag</th><th class="text-right">Orders</th><th class="text-right">Est. buy cost</th>
-                <th class="text-right">Est. sell cost</th><th class="text-right">Est. comms</th><th class="actions-col"></th>
+                <th>Date</th><th>Asset sub class</th><th class="text-right">Orders</th><th class="text-right">Executed</th><th>Status</th>
+                <th class="text-right">Est. buy cost</th><th class="text-right">Est. sell cost</th><th class="text-right">Est. comms</th>
+                <th class="actions-col"></th>
               </tr>
             </ng-template>
             <ng-template #body let-row>
               <tr>
                 <td>{{ row.batchDate | date: 'dd/MM/yyyy' }}</td>
-                <td>{{ row.batchTags }}</td>
+                <td>{{ batchLabel(row) }}</td>
                 <td class="text-right">{{ row.totalOrdersCount }}</td>
+                <td class="text-right">{{ row.ordersExecuted || 0 }} / {{ row.totalOrdersCount }}</td>
+                <td><p-tag [value]="batchStatusLabel(row)" [severity]="batchStatusSeverity(row)" /></td>
                 <td class="text-right">{{ row.estimatedBuyCost | number: '1.2-2' }}</td>
                 <td class="text-right">{{ row.estimatedSellCost | number: '1.2-2' }}</td>
                 <td class="text-right">{{ row.estimatedComms | number: '1.2-2' }}</td>
                 <td class="actions-col">
-                  <p-button icon="pi pi-eye" [text]="true" size="small" (onClick)="view(row.id)" ariaLabel="View" />
-                  <p-button icon="pi pi-download" [text]="true" size="small" (onClick)="exportBatch(row.id)" ariaLabel="Export" />
-                  <p-button icon="pi pi-trash" [text]="true" size="small" severity="danger" (onClick)="deleteBatch(row)" ariaLabel="Delete" />
+                  <p-button icon="pi pi-play" [text]="true" size="small" severity="success" (onClick)="openExecute(row)"
+                            [disabled]="row.batchLocked || !row.totalOrdersCount" ariaLabel="Execute batch" pTooltip="Execute batch" />
+                  <p-button icon="pi pi-eye" [text]="true" size="small" (onClick)="view(row.id)" ariaLabel="View" pTooltip="View" />
+                  <p-button icon="pi pi-download" [text]="true" size="small" (onClick)="exportBatch(row.id)" ariaLabel="Export" pTooltip="Export CSV" />
+                  <p-button icon="pi pi-trash" [text]="true" size="small" severity="danger" (onClick)="deleteBatch(row)"
+                            [disabled]="row.batchLocked || (row.ordersExecuted || 0) > 0" ariaLabel="Delete" pTooltip="Delete" />
                 </td>
               </tr>
             </ng-template>
-            <ng-template #emptymessage><tr><td colspan="7">No batches.</td></tr></ng-template>
+            <ng-template #emptymessage><tr><td colspan="9">No batches.</td></tr></ng-template>
           </p-table>
         </p-tabpanel>
       </p-tabpanels>
     </p-tabs>
   </div>
 } @else {
-  <app-page-header [title]="'Batch of ' + (batch.batchDate | date: 'dd/MM/yyyy')" subtitle="Orders in this batch">
+  <app-page-header [title]="batchLabel(batch) + ' — ' + (batch.batchDate | date: 'dd/MM/yyyy')" subtitle="Orders in this batch">
+    @if (hasExecutableOrders) {
+      <p-button label="Execute batch" icon="pi pi-play" severity="success" (onClick)="openExecute(batch)" />
+    }
     <p-button label="Export CSV" icon="pi pi-download" severity="secondary" [outlined]="true" (onClick)="exportCsv(batch)" />
-    <p-button label="Delete batch" icon="pi pi-trash" severity="danger" [outlined]="true" (onClick)="deleteBatch(batch)" />
-    <p-button label="Close" icon="pi pi-times" severity="secondary" (onClick)="batch = null" />
+    <p-button label="Delete batch" icon="pi pi-trash" severity="danger" [outlined]="true"
+              [disabled]="batch.batchLocked || (batch.ordersExecuted || 0) > 0" (onClick)="deleteBatch(batch)" />
+    <p-button label="Close" icon="pi pi-times" severity="secondary" (onClick)="close()" />
   </app-page-header>
   <div class="card">
     <div class="detail-grid">
       <div><div class="label">Batch date</div><div class="value">{{ batch.batchDate | date: 'dd/MM/yyyy' }}</div></div>
-      <div><div class="label">Batch tag</div><div class="value">{{ batch.batchTags || '-' }}</div></div>
+      <div><div class="label">Asset sub class</div><div class="value">{{ batchLabel(batch) }}</div></div>
       <div><div class="label">Total orders</div><div class="value">{{ batch.totalOrdersCount }}</div></div>
+      <div>
+        <div class="label">Executed</div>
+        <div class="value">
+          {{ batch.ordersExecuted || 0 }} / {{ batch.totalOrdersCount }}
+          <p-tag [value]="batchStatusLabel(batch)" [severity]="batchStatusSeverity(batch)" />
+        </div>
+      </div>
+      <div><div class="label">Last executed date</div><div class="value">{{ (batch.batchDispatchedDate | date: 'dd/MM/yyyy') || '-' }}</div></div>
       <div><div class="label">Estimated cost (buy)</div><div class="value">{{ batch.estimatedBuyCost | number: '1.2-2' }}</div></div>
       <div><div class="label">Estimated cost (sell)</div><div class="value">{{ batch.estimatedSellCost | number: '1.2-2' }}</div></div>
       <div><div class="label">Estimated comms</div><div class="value">{{ batch.estimatedComms | number: '1.2-2' }}</div></div>
@@ -99,7 +118,7 @@
     <p-table [value]="batch.orders || []" size="small" [paginator]="(batch.orders?.length || 0) > 10" [rows]="10" dataKey="id">
       <ng-template #header>
         <tr>
-          <th>Date</th><th>Order No</th><th>Account</th><th>Buy/Sell</th><th>Asset sub class</th>
+          <th>Date</th><th>Order No</th><th>Account</th><th>Buy/Sell</th><th>Asset sub class</th><th>Security</th>
           <th class="text-right">Amount</th><th class="text-right">Qty sold</th><th class="text-right">Qty left</th><th>Status</th><th class="actions-col"></th>
         </tr>
       </ng-template>
@@ -110,16 +129,143 @@
           <td>{{ row.accountName }}</td>
           <td>{{ row.buySellName }}</td>
           <td>{{ row.subClassName }}</td>
+          <td>{{ row.fixedIncomeName || '-' }}</td>
           <td class="text-right">{{ row.amount | number: '1.2-2' }}</td>
           <td class="text-right">{{ row.amountSold | number: '1.2-2' }}</td>
           <td class="text-right">{{ row.amountLeft | number: '1.2-2' }}</td>
           <td><p-tag [value]="row.orderStatusName" [severity]="severity(row.orderStatus)" /></td>
           <td class="actions-col">
-            <p-button label="Remove" icon="pi pi-minus-circle" size="small" [text]="true" severity="danger" (onClick)="removeOrder(row)" />
+            <p-button label="Remove" icon="pi pi-minus-circle" size="small" [text]="true" severity="danger"
+                      [disabled]="batch.batchLocked || (row.amountSold || 0) > 0 || row.orderStatus !== 'PENDING'" (onClick)="removeOrder(row)" />
           </td>
         </tr>
       </ng-template>
-      <ng-template #emptymessage><tr><td colspan="10">This batch has no orders.</td></tr></ng-template>
+      <ng-template #emptymessage><tr><td colspan="11">This batch has no orders.</td></tr></ng-template>
     </p-table>
   </div>
 }
+
+<p-dialog [header]="'Execute batch — ' + batchLabel(execBatch)" [(visible)]="execVisible" [modal]="true" [draggable]="false"
+          [style]="{ width: '1120px', maxWidth: '96vw' }" appendTo="body">
+  @if (execForm) {
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="field-label">Default security</label>
+        <div class="d-flex gap-2 align-items-center">
+          <div class="flex-grow-1">
+            <app-entity-picker kind="fixed-income" [value]="execSecurity" [params]="execBatch?.subClass ? { assetSubClass: execBatch.subClass } : {}"
+                               (selected)="onDefaultSecuritySelected($event)" buttonLabel="Find" placeholder="Select security for batch orders" />
+          </div>
+          @if (execSecurity) {
+            <p-button label="Apply to all" size="small" severity="secondary" [outlined]="true" (onClick)="applySecurityToAll()" />
+          }
+        </div>
+        <small class="muted">Fills any order without a security; existing order securities stay unless you click Apply to all.</small>
+      </div>
+      <div class="col-md-3">
+        <label class="field-label">Transaction date<span class="req">*</span></label>
+        <input type="date" pInputText [(ngModel)]="execForm.valueDate" class="w-full" />
+      </div>
+      <div class="col-md-3">
+        <label class="field-label">Market<span class="req">*</span></label>
+        <p-select [(ngModel)]="execForm.market" [options]="markets" optionLabel="itemName" optionValue="id"
+                  (onChange)="onMarketChange()" class="w-full" appendTo="body" />
+      </div>
+      <div class="col-md-3">
+        <label class="field-label">Currency<span class="req">*</span></label>
+        <p-select [(ngModel)]="execForm.currency" [options]="currencies" optionLabel="itemName" optionValue="id" [filter]="true"
+                  class="w-full" appendTo="body" />
+      </div>
+      <div class="col-md-3">
+        <label class="field-label">Execution type<span class="req">*</span></label>
+        <p-select [(ngModel)]="execForm.executionType" [options]="execTypes" optionLabel="itemName" optionValue="id"
+                  class="w-full" appendTo="body" />
+      </div>
+      @if (execForm.market === 'SECONDARY') {
+        <div class="col-md-2">
+          <label class="field-label">Default price</label>
+          <p-inputnumber [(ngModel)]="execForm.price" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="5"
+                         class="w-full" inputStyleClass="w-full" />
+        </div>
+        <div class="col-md-2">
+          <label class="field-label">Default YTM %</label>
+          <p-inputnumber [(ngModel)]="execForm.ytm" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="5"
+                         class="w-full" inputStyleClass="w-full" />
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+          <p-button label="Apply pricing" size="small" severity="secondary" [outlined]="true" (onClick)="applyDefaultSecondary()" />
+        </div>
+      }
+      @if (execForm.market === 'TRANSFER') {
+        <div class="col-md-3">
+          <label class="field-label">Default transfer date<span class="req">*</span></label>
+          <input type="date" pInputText [(ngModel)]="execForm.transferredDate" class="w-full" />
+        </div>
+      }
+      <div class="col-md-6">
+        <label class="field-label">Notes</label>
+        <input pInputText [(ngModel)]="execForm.notes" class="w-full" placeholder="Optional execution note for all orders" />
+      </div>
+    </div>
+
+    <div class="section-title mt-3">Orders to execute ({{ execRows.length }})</div>
+    <p-table [value]="execRows" size="small" [paginator]="execRows.length > 10" [rows]="10" dataKey="orderId">
+      <ng-template #header>
+        <tr>
+          <th>Order No</th>
+          <th>Account</th>
+          <th>Side</th>
+          <th class="text-right">Open amount</th>
+          <th>Security<span class="req">*</span></th>
+          @if (execForm.market === 'SECONDARY') {
+            <th class="text-right">Face value<span class="req">*</span></th>
+            <th class="text-right">Price<span class="req">*</span></th>
+            <th class="text-right">YTM %<span class="req">*</span></th>
+          }
+          <th class="text-right">Cost<span class="req">*</span></th>
+          @if (execForm.market === 'TRANSFER') {
+            <th>Transfer date<span class="req">*</span></th>
+          }
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td>{{ row.orderNo }}</td>
+          <td>{{ row.accountName }}</td>
+          <td>{{ row.buySellName }}</td>
+          <td class="text-right">{{ row.amountLeft | number: '1.2-2' }}</td>
+          <td class="security-cell">
+            <app-entity-picker kind="fixed-income" [value]="row.security" [params]="execBatch?.subClass ? { assetSubClass: execBatch.subClass } : {}"
+                               (selected)="row.security = $event" placeholder="Pick security" />
+          </td>
+          @if (execForm.market === 'SECONDARY') {
+            <td>
+              <p-inputnumber [(ngModel)]="row.faceValue" (ngModelChange)="recalcRowCost(row)" mode="decimal"
+                             [minFractionDigits]="2" [maxFractionDigits]="5" inputStyleClass="w-full text-right" />
+            </td>
+            <td>
+              <p-inputnumber [(ngModel)]="row.price" (ngModelChange)="recalcRowCost(row)" mode="decimal"
+                             [minFractionDigits]="2" [maxFractionDigits]="5" inputStyleClass="w-full text-right" />
+            </td>
+            <td>
+              <p-inputnumber [(ngModel)]="row.ytm" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="5"
+                             inputStyleClass="w-full text-right" />
+            </td>
+          }
+          <td>
+            <p-inputnumber [(ngModel)]="row.cost" mode="decimal" [minFractionDigits]="2" [maxFractionDigits]="5"
+                           inputStyleClass="w-full text-right" />
+          </td>
+          @if (execForm.market === 'TRANSFER') {
+            <td><input type="date" pInputText [(ngModel)]="row.transferredDate" class="w-full" /></td>
+          }
+        </tr>
+      </ng-template>
+    </p-table>
+  }
+  <ng-template #footer>
+    <p-button label="Cancel" severity="secondary" [outlined]="true" (onClick)="execVisible = false" />
+    <p-button [label]="'Execute ' + execRows.length + ' order(s)'" icon="pi pi-check" severity="success"
+              [loading]="executing" [disabled]="!execRows.length" (onClick)="confirmExecute()" />
+  </ng-template>
+</p-dialog>

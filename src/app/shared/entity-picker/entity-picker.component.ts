@@ -68,6 +68,7 @@ export class EntityPickerComponent {
   @Input() buttonLabel = '';
   @Input() disabled = false;
   @Input() clearable = true;
+  @Input() params: Record<string, any> = {};
   @Output() selected = new EventEmitter<any>();
 
   visible = false;
@@ -98,7 +99,7 @@ export class EntityPickerComponent {
   async load(event: any) {
     this.lastEvent = event;
     this.loading = true;
-    const response = await this.api.get(this.config.path, { keyword: this.keyword, ...pageParams(event, 10) });
+    const response = await this.api.get(this.config.path, { ...this.params, keyword: this.keyword, ...pageParams(event, 10) });
     this.loading = false;
     if (response.success) {
       this.rows = response.data || [];

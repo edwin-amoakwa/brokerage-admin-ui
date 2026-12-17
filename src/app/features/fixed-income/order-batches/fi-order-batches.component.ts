@@ -1,30 +1,54 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { ApiService } from '../../../core/api.service';
+import { TooltipModule } from 'primeng/tooltip';
+import { ApiService, today } from '../../../core/api.service';
 import { pageParams } from '../../../core/api-response';
+import { LookupService } from '../../../core/lookup.service';
 import { NotifyService } from '../../../core/notify.service';
+import { EntityPickerComponent } from '../../../shared/entity-picker/entity-picker.component';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
-import { orderStatusSeverity } from '../fixed-income-options.service';
+import { FixedIncomeOptionsService, orderStatusSeverity } from '../fixed-income-options.service';
 
 /**
  * Fixed-income order batches (JSF fixed-income/fixed-income-order-batching.xhtml).
- * Batch the un-batched pending orders, view / manage a batch (remove orders,
- * totals recalculated), delete it, and export its orders as CSV (the JSF
- * "export" built the rows and then did nothing).
+ * Pending orders are grouped into batches by asset sub class; each batch can
+ * be viewed, exported, deleted (while unexecuted), or executed in one go to
+ * create executions for every open order in the batch.
  */
 @Component({
   selector: 'app-fi-order-batches',
-  imports: [FormsModule, DatePipe, DecimalPipe, ButtonModule, TableModule, TabsModule, TagModule, PageHeaderComponent],
+  imports: [
+    FormsModule,
+    DatePipe,
+    DecimalPipe,
+    ButtonModule,
+    DialogModule,
+    InputNumberModule,
+    InputTextModule,
+    SelectModule,
+    TableModule,
+    TabsModule,
+    TagModule,
+    TooltipModule,
+    EntityPickerComponent,
+    PageHeaderComponent,
+  ],
   templateUrl: './fi-order-batches.component.html',
   styleUrl: './fi-order-batches.component.scss',
 })
-export class FiOrderBatchesComponent {
+export class FiOrderBatchesComponent implements OnInit {
   private api = inject(ApiService);
+  private lookups = inject(LookupService);
+  private options = inject(FixedIncomeOptionsService);
   private notify = inject(NotifyService);
 
   tab = 'pending';
@@ -39,6 +63,28 @@ export class FiOrderBatchesComponent {
   batching = false;
   batch: any = null;
   severity = orderStatusSeverity;
+
+  markets: any[] = [];
+  execTypes: any[] = [];
+  currencies: any[] = [];
+
+  execVisible = false;
+  executing = false;
+  execBatch: any = null;
+  execSecurity: any = null;
+  execForm: any = null;
+  execRows: any[] = [];
+
+  async ngOnInit() {
+    const [markets, execTypes, options] = await Promise.all([
+      this.lookups.enum('FIMarketType'),
+      this.lookups.enum('ExecType'),
+      this.options.load(),
+    ]);
+    this.markets = markets;
+    this.execTypes = execTypes;
+    this.currencies = options.currencies;
+  }
 
   async loadPending(event: any) {
     this.pendingEvent = event;
@@ -63,14 +109,21 @@ export class FiOrderBatchesComponent {
   }
 
   async batchPending() {
-    if (!(await this.notify.confirm('Put every un-batched pending order into a new batch?', 'Batch pending orders', 'Batch'))) {
+    if (!(await this.notify.confirm('Group un-batched pending orders into batches by asset sub class?', 'Batch pending orders', 'Batch'))) {
       return;
     }
     this.batching = true;
     const response = await this.api.post('fixed-income-order-batches');
     this.batching = false;
     if (response.success) {
-      this.batch = response.data;
+      const created: any[] = Array.isArray(response.data) ? response.data : (response.data ? [response.data] : []);
+      this.loadPending(this.pendingEvent);
+      this.loadBatches(this.batchEvent);
+      if (created.length === 1) {
+        this.batch = created[0];
+      } else {
+        this.tab = 'batches';
+      }
     }
   }
 
@@ -81,11 +134,19 @@ export class FiOrderBatchesComponent {
     }
   }
 
+  close() {
+    this.batch = null;
+    this.loadPending(this.pendingEvent);
+    this.loadBatches(this.batchEvent);
+  }
+
   async removeOrder(row: any) {
     if (await this.notify.confirm(`Remove order ${row.orderNo} from this batch?`, 'Remove order', 'Remove')) {
       const response = await this.api.delete(`fixed-income-order-batches/${this.batch.id}/orders/${row.id}`);
       if (response.success) {
         this.batch = response.data;
+        this.loadPending(this.pendingEvent);
+        this.loadBatches(this.batchEvent);
       }
     }
   }
@@ -94,9 +155,224 @@ export class FiOrderBatchesComponent {
     if (await this.notify.confirmDelete('this batch (its orders go back to un-batched)')) {
       const response = await this.api.delete(`fixed-income-order-batches/${row.id}`);
       if (response.success) {
-        this.batch = null;
+        if (this.batch?.id === row.id) {
+          this.batch = null;
+        }
         this.tab = 'batches';
+        this.loadPending(this.pendingEvent);
+        this.loadBatches(this.batchEvent);
       }
+    }
+  }
+
+  batchLabel(b: any): string {
+    return b?.subClassName || b?.batchTags || 'Unclassified';
+  }
+
+  batchStatusLabel(b: any): string {
+    if (b?.batchLocked) {
+      return 'Executed';
+    }
+    if ((b?.ordersExecuted || 0) > 0) {
+      return 'Partial';
+    }
+    return 'Pending';
+  }
+
+  batchStatusSeverity(b: any): 'success' | 'info' | 'warn' {
+    if (b?.batchLocked) {
+      return 'success';
+    }
+    if ((b?.ordersExecuted || 0) > 0) {
+      return 'info';
+    }
+    return 'warn';
+  }
+
+  isOpenOrder(o: any): boolean {
+    return ['PENDING', 'SUBMITTED', 'PARTIALLY_FILLED'].includes(o?.orderStatus) && this.effectiveLeft(o) > 0;
+  }
+
+  get hasExecutableOrders(): boolean {
+    return !!this.batch && !this.batch.batchLocked && (this.batch.orders || []).some((o: any) => this.isOpenOrder(o));
+  }
+
+  private effectiveLeft(o: any): number {
+    if ((o?.amountLeft || 0) > 0) {
+      return o.amountLeft;
+    }
+    return (o?.amountSold || 0) <= 0 ? (o?.amount || 0) : 0;
+  }
+
+  async openExecute(row: any) {
+    let target = row;
+    if (!target?.orders) {
+      const response = await this.api.get(`fixed-income-order-batches/${row.id}`);
+      if (!response.success || !response.data) {
+        return;
+      }
+      target = response.data;
+    }
+    const openOrders = (target.orders || []).filter((o: any) => this.isOpenOrder(o));
+    if (!openOrders.length) {
+      this.notify.warn('All orders in this batch are already executed or closed');
+      return;
+    }
+    this.execBatch = target;
+    this.execSecurity = null;
+    this.execForm = {
+      valueDate: today(),
+      market: 'PRIMARY',
+      currency: 'GHS',
+      executionType: 'FILL',
+      price: 100,
+      ytm: null,
+      transferredDate: today(),
+      notes: '',
+    };
+    this.execRows = openOrders.map((o: any) => {
+      const left = this.effectiveLeft(o);
+      return {
+        orderId: o.id,
+        orderNo: o.orderNo,
+        accountName: o.accountName,
+        buySellName: o.buySellName,
+        amount: o.amount,
+        amountLeft: left,
+        security: o.fixedIncomeId ? { id: o.fixedIncomeId, displayName: o.fixedIncomeName } : null,
+        cost: left,
+        faceValue: left,
+        price: 100,
+        ytm: o.yield || null,
+        transferredDate: today(),
+        notes: '',
+      };
+    });
+    this.execVisible = true;
+  }
+
+  onDefaultSecuritySelected(sec: any) {
+    this.execSecurity = sec;
+    if (!sec) {
+      return;
+    }
+    if (sec.currency) {
+      this.execForm.currency = sec.currency;
+    }
+    for (const row of this.execRows) {
+      if (!row.security) {
+        row.security = sec;
+      }
+    }
+  }
+
+  applySecurityToAll() {
+    if (!this.execSecurity) {
+      return;
+    }
+    for (const row of this.execRows) {
+      row.security = this.execSecurity;
+    }
+  }
+
+  onMarketChange() {
+    for (const row of this.execRows) {
+      if (this.execForm.market === 'SECONDARY') {
+        this.recalcRowCost(row);
+      } else {
+        row.cost = row.amountLeft;
+      }
+    }
+  }
+
+  recalcRowCost(row: any) {
+    const fv = Number(row.faceValue) || 0;
+    const price = Number(row.price) || 0;
+    row.cost = +((fv * price) / 100).toFixed(5);
+  }
+
+  applyDefaultSecondary() {
+    for (const row of this.execRows) {
+      if (this.execForm.price > 0) {
+        row.price = this.execForm.price;
+      }
+      if (this.execForm.ytm !== null && this.execForm.ytm !== undefined) {
+        row.ytm = this.execForm.ytm;
+      }
+      this.recalcRowCost(row);
+    }
+  }
+
+  async confirmExecute() {
+    if (!this.execBatch || !this.execForm) {
+      return;
+    }
+    if (!this.execForm.valueDate) {
+      this.notify.warn('Enter the transaction date');
+      return;
+    }
+    for (const row of this.execRows) {
+      if (!row.security && !this.execSecurity) {
+        this.notify.warn(`Select a security for order ${row.orderNo} (or pick a default security)`);
+        return;
+      }
+      if (!(Number(row.cost) > 0)) {
+        this.notify.warn(`Enter a valid cost for order ${row.orderNo}`);
+        return;
+      }
+      if (this.execForm.market === 'SECONDARY') {
+        if (!(Number(row.faceValue) > 0) || !(Number(row.price) > 0) || row.ytm === null || row.ytm === undefined) {
+          this.notify.warn(`Enter face value, price and YTM % for order ${row.orderNo}`);
+          return;
+        }
+      }
+      if (this.execForm.market === 'TRANSFER' && !(row.transferredDate || this.execForm.transferredDate)) {
+        this.notify.warn(`Enter transfer date for order ${row.orderNo}`);
+        return;
+      }
+    }
+
+    const label = this.batchLabel(this.execBatch);
+    const ok = await this.notify.confirm(
+      `Execute ${this.execRows.length} order(s) in this ${label} batch?`,
+      'Execute batch',
+      'Execute',
+    );
+    if (!ok) {
+      return;
+    }
+
+    this.executing = true;
+    const payload = {
+      fixedIncomeId: this.execSecurity?.id ?? null,
+      valueDate: this.execForm.valueDate,
+      market: this.execForm.market,
+      currency: this.execForm.currency,
+      executionType: this.execForm.executionType,
+      ytm: this.execForm.ytm,
+      price: this.execForm.price,
+      transferredDate: this.execForm.transferredDate,
+      notes: this.execForm.notes,
+      orders: this.execRows.map((r) => ({
+        orderId: r.orderId,
+        fixedIncomeId: r.security?.id ?? null,
+        cost: r.cost,
+        faceValue: r.faceValue,
+        ytm: r.ytm,
+        price: r.price,
+        transferredDate: r.transferredDate,
+        notes: r.notes,
+      })),
+    };
+    const response = await this.api.post(`fixed-income-order-batches/${this.execBatch.id}/execute`, payload);
+    this.executing = false;
+    if (response.success) {
+      this.execVisible = false;
+      if (this.batch?.id === this.execBatch.id) {
+        this.batch = response.data;
+      }
+      this.loadPending(this.pendingEvent);
+      this.loadBatches(this.batchEvent);
     }
   }
 
